@@ -15,6 +15,11 @@ spec.loader.exec_module(audit)
 class AuditTests(unittest.TestCase):
     def test_allowed_source(self):
         self.assertFalse(audit.check_name("src/ours.cpp", source_only=True))
+        # Hand-written AArch64 assembly (.S/.s) and linker scripts are authored source.
+        for name in ("runtime/hooks.S", "runtime/start.s", "runtime/module.ld"):
+            with self.subTest(name=name):
+                self.assertFalse(audit.check_name(name, source_only=True))
+        self.assertTrue(audit.check_name("runtime/exefs/hooks.S", source_only=True))   # private dirs still block
         self.assertFalse(audit.check_data(b"// synthetic test"))
 
     def test_rejected_paths(self):

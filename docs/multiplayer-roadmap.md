@@ -181,7 +181,7 @@ The Switch 1 generator reproduced all three existing outputs byte for byte in a 
 
 The private `local/bench/native-mp1/switch2-exefs-pin.json` fingerprints all five modules of the unmodified Switch 2 update. The configured rig 3 profile is absent on this host. The private mod project assigns suyu staging and launch to its local executor under the profile lock.
 
-The executor replaced the isolated Switch 1 profile's 398-record pair with the 404-record candidate. The staged patch and both module copies match the candidate SHA-256 hashes above. suyu PID 152112 reported first frame and about 60 FPS at boot. OpenCode's automatic approval rejected the subsequent navigation command for requesting broad external-directory access (`G:\*`). No fresh eight-player checkpoint was captured by that command.
+The executor replaced the isolated Switch 1 profile's 398-record pair with the 404-record candidate. The staged patch and both module copies match the candidate SHA-256 hashes above. suyu PID 152112 reported first frame and about 60 FPS at boot. OpenCode's automatic approval rejected the subsequent navigation command for requesting broad access to a whole data drive. No fresh eight-player checkpoint was captured by that command.
 
 Executor preflight reproduced all 404 replacement records. Five focused host suites that failed on the candidate passed against the rebuilt 398-record source checkpoint. In the M6/M8 suite, the only failure was the fixed record total. The check now requires exact equality between the patch sites and the guarded sites, and all M6/M8 checks pass on the 404-record candidate. Four other focused suites still need triage.
 

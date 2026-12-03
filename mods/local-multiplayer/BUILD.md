@@ -4,7 +4,7 @@ This produces the mod's two files, `exefs/eight-player.pchtxt` and `exefs/subsdk
 
 ## Requirements
 
-- Windows (the build script calls the `.exe` LLVM tools; on other systems set `LLVM_BIN` and adjust the tool names in `runtime/build.py`).
+- Windows (tested). Linux and macOS should work with LLVM's `clang` on `PATH` or `LLVM_BIN` set, but are untested.
 - LLVM (tested with clang 22.1.8): `winget install LLVM.LLVM`, or set `LLVM_BIN` to its `bin` folder.
 - Python 3.12 or newer.
 - The update 4.0.0 ExeFS of Mario Kart 8 Deluxe (main build ID `2C336A9BCF79C3040CE506CDD391B578`), extracted from your own copy: a folder with `main` and `subsdk0`.

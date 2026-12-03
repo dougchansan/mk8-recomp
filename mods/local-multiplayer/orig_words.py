@@ -8,13 +8,31 @@ segment hashes and the fingerprint of the patch locations (verify.py), so every 
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 
 import verify
 
 _LOADED = {}
-LLVM = Path(os.environ.get('LLVM_BIN', 'C:/Program Files/LLVM/bin'))
+
+
+def _llvm_bin():
+    """LLVM_BIN if set, else the default Windows install (%ProgramFiles%/LLVM/bin), else the clang on PATH."""
+    if os.environ.get('LLVM_BIN'):
+        return Path(os.environ['LLVM_BIN'])
+    if os.environ.get('ProgramFiles') and (Path(os.environ['ProgramFiles']) / 'LLVM' / 'bin').is_dir():
+        return Path(os.environ['ProgramFiles']) / 'LLVM' / 'bin'
+    clang = shutil.which('clang')
+    return Path(clang).parent if clang else Path('.')
+
+
+LLVM = _llvm_bin()
+
+
+def tool(name):
+    """Path of an LLVM tool (clang, ld.lld, llvm-objcopy, ...), with .exe on Windows."""
+    return LLVM / (name + ('.exe' if os.name == 'nt' else ''))
 _PC_RELATIVE = {'b', 'bl', 'cbz', 'cbnz', 'tbz', 'tbnz', 'adr', 'adrp'}
 
 
@@ -58,9 +76,9 @@ class OriginalMain:
             with tempfile.TemporaryDirectory() as temp:
                 source, obj = Path(temp) / 'w.s', Path(temp) / 'w.o'
                 source.write_text(''.join(f'.section .w{a:x},"ax",%progbits\n.inst 0x{self.word(a):08x}\n' for a in todo))
-                subprocess.run([str(LLVM / 'clang.exe'), '--target=aarch64-none-elf', '-c', str(source), '-o', str(obj)],
+                subprocess.run([str(tool('clang')), '--target=aarch64-none-elf', '-c', str(source), '-o', str(obj)],
                                check=True)
-                listing = subprocess.check_output([str(LLVM / 'llvm-objdump.exe'), '-d', '--no-show-raw-insn', str(obj)],
+                listing = subprocess.check_output([str(tool('llvm-objdump')), '-d', '--no-show-raw-insn', str(obj)],
                                                   text=True)
             address = None
             for row in listing.splitlines():

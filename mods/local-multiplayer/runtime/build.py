@@ -24,12 +24,12 @@ W = ORIG.word
 B = lambda address: ORIG.bytes(address, 4).hex()   # little-endian hex, as the manifest records it
 I = ORIG.instruction   # the original instruction's text, disassembled from the dump
 IM = lambda address: re.sub(r'^orr (w[0-9]+|x[0-9]+), [wx]zr, ', r'mov \1, ', I(address))   # its mov alias
-LLVM = Path(os.environ.get('LLVM_BIN', r'C:\Program Files\LLVM\bin'))
-CLANG = LLVM / 'clang.exe'
-LD = LLVM / 'ld.lld.exe'
-OBJCOPY = LLVM / 'llvm-objcopy.exe'
-NM = LLVM / 'llvm-nm.exe'
-READOBJ = LLVM / 'llvm-readobj.exe'
+LLVM = orig_words.LLVM   # LLVM_BIN, else %ProgramFiles%/LLVM/bin, else the clang on PATH
+CLANG = orig_words.tool('clang')
+LD = orig_words.tool('ld.lld')
+OBJCOPY = orig_words.tool('llvm-objcopy')
+NM = orig_words.tool('llvm-nm')
+READOBJ = orig_words.tool('llvm-readobj')
 
 # M5a D1: the six row-owner thunks whose owner load is hooked, with
 # the accessor each one branches to. The stub resumes at site + 4 and counts

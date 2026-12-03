@@ -4,7 +4,7 @@
 It uses only the checked-in C, assembly, and linker script plus an existing LLVM toolchain, and reads every
 original game word it replays from your own dump of the game (the argument, or `MK8_EXEFS` / `MK8_ORIGINAL_MAIN`;
 `orig_words.py`): no instruction word of the game is stored in this repository. `build/orig_words.h` is generated.
-Set `LLVM_BIN` if LLVM is installed outside `C:\Program Files\LLVM\bin`.
+The build uses `LLVM_BIN` if set, else the default Windows install under `%ProgramFiles%`, else the `clang` on `PATH`.
 
 The image contains a MOD0 header, a minimal static dynamic table, a SysV hash table,
 empty dynamic symbol/string tables, and a zero-initialized module object for Nintendo

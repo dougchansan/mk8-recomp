@@ -41,9 +41,9 @@ Install and play: see `INSTALL.md` in the release. In short, copy the mod folder
 
 **Known limits**
 - Only the Switch 1 game's update 4.0.0.
-- Pause with players 1–4; when player 5–8 pauses, who controls Resume/Quit has not been checked.
-- Online, LAN and local wireless with 5–8 players are untested.
-- Testing covered Grand Prix on Mario Kart Stadium and Water Park, not every course or long sessions.
+- Only players 1–4 can open the pause menu; players 5–8's + button is ignored, and nothing locks up.
+- 5–8 players is local split-screen only. Online, Wireless and LAN Play keep the game's own limit of one or two players per console. LAN Play behaves as it does without the mod; no LAN race between two machines was played.
+- With players 5–8 in a Grand Prix, only players 1–4 count toward the cup's star rating, the replay commentary voice is skipped, and the award camera may show player 1's view. This keeps the cup end from crashing. An overnight run of 68 races at 4–8 players, across 16 cups, ended every cup with no crashes.
 
 The full test record is in [multiplayer acceptance](docs/multiplayer-acceptance.md).
 

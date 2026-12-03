@@ -1,0 +1,69 @@
+# Multiplayer completion criteria
+
+“CU” means the suyu emulator. Completion covers both pinned targets, local multiplayer from two through eight players, and rooms/LAN play over the internet. The separate retail Nintendo Switch Online check is skipped at the user's request and remains unverified.
+
+## Pinned targets
+
+| Target | Program ID | Main build ID | Path under test |
+| --- | --- | --- | --- |
+| Switch 1 | 0100152000022000 | 2C336A9BCF79C3040CE506CDD391B578 | Local Multiplayer 1.0.0: the 423-record package (412 plus the per-player pause guide) and paired guest |
+| Switch 2 | 0400152000022000 | 870CBF290B308647CB615E9381C65FB1 | Native multiplayer, archived static-host build; update 1507328 |
+
+Switch 1 tested 412 baseline patch SHA-256: `a54fc4f924f05f3f10e45daaffc2b24abaeb7908d652eaf535a7952d4ffa4c6c`; guest: `112ff1f425c688c9ef2cb1d3d3546e24ebd50dfda95d4fcdf1d13589c4db02eb`. Frozen actual files are preserved in `final412-five-20261116/candidate`; hashes match the six/seven/eight-player reports. Tested host: `01521faf8986094b08b6615e6d666c2c189c87d71c2615b6d0f06ceb9970ef54`. The 1.0.0 package adds the pause guide as ten more records: module SHA-256 `650afe4893a08f4a53b683c65139a94769ddbacf8565ae295554c7f18c939c2b`, mod commit `205bdb2` plus a header-comment-only patch change. The 2–5 player regression and the 8-player FPS figures below were measured on 412; the pause guide was tested on 423 at 4–8 players.
+
+Switch 2 host SHA-256: `cf7af8d082499b3f8da8a6ff9242a379f0a08e84b9535e5a54e64c854576697a`; static bundle: `76d9368a733e21db63667295e84deb805c08d092ac5a05e43d6a34b6f001dc2f`. Executable/bundle hashes are pinned; linkage to a clean source revision remains unproven.
+
+## Acceptance requirements
+
+For each target/count, preserve original module/build pins, candidate/runtime hashes, controller profile, renderer, and owned process/ports. Verify selection/parts, then isolated acceleration, steering and look-behind for every seat. Review every view, HUD, border and spectator view through countdown, driving and effects. Reach legible standings with the expected human rows, then start another race with all intended HUDs/views. Stop only the owned process, verify restoration and release the rig.
+
+Serialized bursts and screenshots establish sampled coverage, not exhaustive frames, full-cup, long-session or performance acceptance. Initial course-intro captures must not be labeled GO-confirmed.
+
+## Current local evidence
+
+Private paths below are relative to the mod repository's private `coordination/evidence/` folder; all referenced artifacts exist.
+
+| Count | Switch 1 | Switch 2 |
+| --- | --- | --- |
+| 2 | Exact 412 (`claude412-regress-20261116`): acceleration, look-behind and own-kart checks 2/2 with the observed left/right layout (stock top/bottom layout reads UNCERTAIN); full race median 60.0 FPS with one ~3 s hitch; standings, next grid, pause/resume passed. | Fresh CF7 run: isolated A/X 2/2 and per-seat analog steering, two pause panels, two completed races, second-race all 12 point totals legible and two human highlights at 11–12. Water Park settled 32-sample burst: max near-white 0.21%, near-black 0.14%. Observed split is left/right; the initial default-layout uncertain result is retained alongside the observed-layout check. |
+| 3 | Exact 412 (`claude412-regress-20261116`): acceleration, look-behind and own-kart checks 3/3; full race median 60.0 FPS (min 58.0); standings, next grid (3 views plus stock fourth quadrant), pause/resume passed. | Fresh replay in progress. First attempt stalled after an unlock-prompt navigation diversion; diagnostics preserved, unchanged-build retry underway. No three-player acceptance claim. |
+| 4 | Exact 412 (`claude412-regress-20261116`): acceleration 4/4; look-behind 4/4 (P2 repeated twice clean after a passing-kart confound); full race median 60.0 FPS (min 57.0); standings, next grid, pause/resume passed. Stationary steering not separable (driver head turns). | Fresh isolated acceptance open. |
+| 5 | Exact 412 (`final412-five-20261116`, reviewed in `claude412-regress-20261116`): acceleration and look-behind 5/5; own-kart steering 5/5; standings, next grid (5 views plus spare cam), pause/resume passed; settled burst max near-white 0.65%. | Archived race entry; fresh results/next-grid open. |
+| 6 | Exact 412: acceleration/look-behind 6/6; pause/resume, standings, favorite toggle and Water Park 3×2 six-HUD grid passed. Settled 32-sample burst: max pane near-white 0.46%, near-black 0.55%. | Six human rows and all 12 names/icons/points legible; Water Park 3×2 six-HUD grid; six pause help panels. Isolated input checks open. |
+| 7 | Exact 412: acceleration/look-behind 7/7; stationary left/right wheel response 7/7 with neutral-neighbor controls. Stadium standings have all 12 legible rows and seven human highlights; menu/badge/favorite checks and Water Park next grid passed. Settled 32 captures: active-human panes max near-white 0.60%, near-black 0.40%; spare pane bright sky reported separately. Parent stopped/restored/unlocked the rig after a read-only resource probe. | Seven human standings rows and next grid verified; final spectator geometry/clipping needs sequence/reference review. Isolated input checks open. |
+| 8 | Exact 412: full-race FPS under suyu (`claude412-regress-20261116`) median 59.7, mean 58.3, 5th percentile 53.2, min 48.5. Acceleration/look-behind 8/8; actual 4×2 views, pause/resume, standings/menu and favorite toggle passed. Water Park next grid and a second complete race passed. Settled 32 captures over 32.735 s: max pane near-white 0.53%, near-black 0.33%; none excluded. Owned process stopped, five originals restored, rig unlocked. | All 12 standings rows legible, eight human highlights and Water Park eight-HUD grid. Acceleration/look-behind 8/8; static backend active, zero observed JIT transitions. Renderer assertions remain. |
+
+Evidence:
+- `final411-four-20261115/acceptance-report.json`
+- `final412-six-20261115/handoff-report.json`, `guide-probe-summary.json`, and `restored-after-terminal-process.json` in that directory. The report records a live paused handoff; the later restoration artifact records cleanup.
+- `final412-eight-20261116/report.json`
+- `final412-seven-20261116/report.json`, `steering-summary.json`, and `parent-restored.json`. Stationary wheel response establishes steering input response, not trajectory handling.
+- `switch2-six-20261115/acceptance-report.json`
+- `switch2-two-20261116/acceptance-report.json`
+- `switch2-seven-20261115/acceptance-report.json`
+- `switch2-rig3-restore-20261115/eight-acceptance-report.json`
+
+## Rooms/LAN and internet
+
+`room-transport-probe-20261116/README.txt` and `run.log` record a CPU-only localhost room-library harness: two members, distinct assigned IPs, eight byte-equal 1024-byte payloads across LDN ScanResp/Proxy UDP, both directions and unicast/broadcast, followed by clean leave. This bounded localhost transport pass does not establish gameplay, actual LDN service, multi-host LAN, internet/WAN, NAT traversal or retail NSO behavior.
+
+The separate `room-transport-rejoin-20261116` extension passed sixteen phase/nonce-tagged packets before and after leave/rejoin. The remaining peer observed membership drop to one; the rejoined member had empty game metadata before fresh publication. Both pinned program IDs propagated as room metadata. Both test members left and the harness exited normally. These are transport/membership checks, with the same gameplay/WAN limitations.
+
+Game-level rooms/LAN internet acceptance remains open: demonstrate discovery/join, completed race and next-race continuity between separate hosts, player/input ownership, disconnect/rejoin behavior and visual evidence. Retail NSO remains separately skipped/unverified.
+
+The first fresh Switch 2 three-player navigation attempt entered a network-using path and aborted during socket initialization: unimplemented `bsd:s` command36, terminate result `0x1a80a`, then SDK panic. This is preserved in `switch2-three-20261116/independent-freeze-diagnosis.json`; the corrected local path does not fix that networking gap. Command36 registration ABI is being researched against the supplied SDK and [socket-service observations](https://switchbrew.org/wiki/Sockets_services#Cmd36). Implement and verify actual socket operations before accepting internet integration; a success-only registration reply is insufficient proof.
+
+Source inspection shows room membership validates its protocol rather than requiring equal game program IDs; title/version fields are room metadata. In-game LDN discovery separately uses game-supplied communication and scene identifiers. This permits a mixed-target experiment but does not establish compatibility. First verify a same-title, same-update two-client baseline, then record actual LDN identifiers and the game handshake for the mixed Switch 1/Switch 2 case. Each target keeps its own guarded launch path; the Switch 1 patch must not be applied to the Switch 2 executable.
+
+For the in-game LAN control, use the menu chord L + R + left-stick press, then create/join a room as described in [Nintendo's LAN instructions](https://en-americas-support.nintendo.com/app/answers/detail/a_id/25961/p/897). Those instructions cover retail Switch and Switch 2; they do not verify the pinned emulator builds. The inspected suyu TAS parser maps the stick press to `KEY_LSTICK`; use a bounded game-input script and verify the rendered LAN label before proceeding.
+
+## Remaining work
+
+1. Finish current-candidate four/five-player and two/three-player regression. Five-player Switch 1 and two/three-player Switch 2 replays are in progress; no completion claim for those runs yet. Complete fresh Switch 2 four/five coverage and seven-player spectator review.
+2. Complete isolated steering coverage on both targets. Switch 1 seven-player stationary wheel response passed; acceleration/look-behind alone does not prove steering or assist ownership. Trajectory handling remains outside that stationary check.
+3. Switch 1 assist guide: **implemented in the 423-record package** (`claude-pauseguide-20261116/RESULT.md`). 5p/6p show 3×2 and 7p/8p 4×2 help panels; players 5–8's Y/L/R toggle only their own panel; 4p stays native. Open: a pausing player 5–8 (Resume/Quit ownership), and promoting 423 over the frozen 412 baseline after the regression rerun. Original finding: only four help panels were visible for six and eight players. Central pause guide creation and ownership initialization contain four-player limits; extra RaceView HUD forwarding does not create these panels. Offline parsing found the existing `rc_Pause_SgOunce_00` layout with eight `L_SwitchBtns8pl_00..07` parts in both the documented Switch 1 RomFS and Switch 2 update, with identical member hashes. Resource presence does not prove correct runtime selection, animation or input ownership. Trace the existing Ounce path before making a guarded change; do not simply raise the allocation loop bound. Findings and provenance limits: `pause-assist-static-20261116/report.json` and `resource-report.json`.
+4. Review diagnostics without claiming error-free logs. A separate eight-player follow-up matches all 52 Switch 1 HW.Memory unmapped reads, in order and size, to speculative debugger probe reads (`final412-eight-20261116/unmapped-read-triage-followup.json`). This strongly supports diagnostic-read attribution; no binary call-stack or wire capture was collected. Both races completed, with no Critical/Fatal CPU fault entries. Switch 2 eight-player logs contain 48 nonfatal Critical cube-array `load_store_hint` assertions. Cube layout semantics and clean-source/archive provenance remain open.
+5. Extend course/effects/underwater/transition sampling and back-to-back/long-session stress. Complete game-level rooms/LAN internet testing.
+
+Target-aware launch/staging checks original main build IDs and owned debugger ports before interaction. Preserve those guards and keep unknown builds outside the guarded mod path. See [the roadmap](multiplayer-roadmap.md) for earlier history.
+

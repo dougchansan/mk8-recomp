@@ -17,7 +17,7 @@ BLOCK_EXT = {".xci", ".nsp", ".nca", ".nso", ".nro", ".ncz", ".nsz",
 BIN_EXT = {".exe", ".dll", ".so", ".dylib", ".o", ".obj", ".lib", ".a", ".elf",
            ".wasm", ".pdb", ".bin", ".dat", ".pak", ".rom"}
 SRC_EXT = {".md", ".txt", ".rst", ".py", ".ps1", ".sh", ".bat", ".cmd",
-           ".c", ".cc", ".cpp", ".h", ".hpp", ".in", ".cmake", ".yml",
+           ".c", ".cc", ".cpp", ".h", ".hpp", ".s", ".ld", ".in", ".cmake", ".yml",
            ".yaml", ".json", ".toml", ".xml", ".csv", ".patch", ".diff",
            ".gitignore", ".gitattributes", ".gitmodules", ".license"}
 SRC_NAMES = {"license", "copying", "notice", "makefile", "cmakelists.txt",

@@ -1,0 +1,173 @@
+{
+  "build_id": "2C336A9BCF79C3040CE506CDD391B578",
+  "ready_to_apply": false,
+  "reason": "Requires x26 builder hook, high manager rows, cursor method 8-loop replacements, and C68 owner resolution.",
+  "array_references_verified": 24,
+  "patches": [
+    {
+      "address": "0x408CB8",
+      "new_instruction": "mov w0, #0x238",
+      "purpose": "cursor owner allocation 0x1F8 to 0x238"
+    },
+    {
+      "address": "0x49ABDC",
+      "new_instruction": "cmp x25, #7",
+      "purpose": "builder create 8 instead of hiding high 4"
+    },
+    {
+      "address": "0x49AB08",
+      "new_instruction": "ldr x8, [x19, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49ACCC",
+      "new_instruction": "add x19, x8, #0x1f8",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49ACD0",
+      "new_instruction": "ldr x8, [x8, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49AD38",
+      "new_instruction": "ldr x20, [x19, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49AD60",
+      "new_instruction": "ldr x20, [x19, #0x200]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49AD80",
+      "new_instruction": "ldr x20, [x19, #0x208]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49ADA0",
+      "new_instruction": "ldr x20, [x19, #0x210]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49ADC8",
+      "new_instruction": "ldr x0, [x19, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49ADEC",
+      "new_instruction": "ldr x8, [x0, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49ADF4",
+      "new_instruction": "ldr x8, [x0, #0x200]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49ADFC",
+      "new_instruction": "ldr x8, [x0, #0x208]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49AE04",
+      "new_instruction": "ldr x8, [x0, #0x210]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x4552A0",
+      "new_instruction": "ldr x8, [x19, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x4552BC",
+      "new_instruction": "ldr x0, [x19, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x4552CC",
+      "new_instruction": "ldr x8, [x19, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x455314",
+      "new_instruction": "ldr x8, [x8, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49DEE8",
+      "new_instruction": "ldr x0, [x0, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x4E6C24",
+      "new_instruction": "ldr x0, [x0, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x8BEB6C",
+      "new_instruction": "ldr x8, [x8, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x8BFBA8",
+      "new_instruction": "ldr x22, [x8, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x8C04F0",
+      "new_instruction": "ldr x20, [x8, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x8C07E4",
+      "new_instruction": "ldr x20, [x8, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x8C0DC4",
+      "new_instruction": "ldr x0, [x8, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x8CDD94",
+      "new_instruction": "ldr x0, [x8, #0x1f8]",
+      "purpose": "cursor array 0x1D0 to 0x1F8"
+    },
+    {
+      "address": "0x49ACC0",
+      "new_instruction": "cmp w1, #8",
+      "purpose": "cursor index bound 4 to 8"
+    },
+    {
+      "address": "0x8BEB60",
+      "new_instruction": "cmp w20, #8",
+      "purpose": "cursor index bound 4 to 8"
+    },
+    {
+      "address": "0x8C04E0",
+      "new_instruction": "cmp w20, #8",
+      "purpose": "cursor index bound 4 to 8"
+    },
+    {
+      "address": "0x8C0DB8",
+      "new_instruction": "cmp w19, #8",
+      "purpose": "cursor index bound 4 to 8"
+    },
+    {
+      "address": "0x455288",
+      "new_instruction": "cmp w20, #8",
+      "purpose": "cursor index bound 4 to 8"
+    },
+    {
+      "address": "0x4552FC",
+      "new_instruction": "cmp w20, #8",
+      "purpose": "cursor index bound 4 to 8"
+    }
+  ],
+  "builder_offset_hook": {
+    "address": "0x49AC28",
+    "displaced": "lsl x26,x22,#3",
+    "replacement_semantics": "x26=(x22<<3)+0x28; preserve all other registers and NZCV"
+  }
+}

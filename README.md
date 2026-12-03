@@ -23,7 +23,7 @@ Two to eight local players race together on one screen:
 - **5–6 players:** a 3×2 grid.
 - **7–8 players:** a 4×2 grid, as Nintendo Switch 2 does. With five or seven players, the spare cell shows a rotating race camera.
 
-The mod is a patch file plus a small module compiled from this project's own C. It contains no Nintendo code, game data, keys or firmware; you need your own copy of the game.
+The mod is a patch file plus a small module compiled from this project's own C. It is published as source only, in [`mods/local-multiplayer`](mods/local-multiplayer). You build both files from your own dump of the game: the build reads the few original instructions the hooks need from that dump, so the source holds no Nintendo code, game data, keys or firmware. Do not redistribute the files you build.
 
 **Requirements**
 - Mario Kart 8 Deluxe, update **4.0.0**. The patch checks main build ID `2C336A9BCF79C3040CE506CDD391B578` and does nothing on other versions.
@@ -31,9 +31,9 @@ The mod is a patch file plus a small module compiled from this project's own C. 
 - Memory layout set to 8 GB.
 - One controller per player.
 
-Install and play: see `INSTALL.md` in the release. In short, copy the mod folder into the game's mod data location, enable it under Add-Ons, then choose **Multiplayer → 2P–8P**.
+Build: see [`BUILD.md`](mods/local-multiplayer/BUILD.md) (LLVM, Python 3.12 and your 4.0.0 ExeFS). Install and play: see [`INSTALL.md`](mods/local-multiplayer/INSTALL.md). In short, copy the two built files into the game's mod data location, enable the mod under Add-Ons, then choose **Multiplayer → 2P–8P**.
 
-**What was tested (November 2026)**
+**What was tested (November–December 2026)**
 - 2–8 players: character and kart selection, a full race, the standings and the next race.
 - Each controller drives and looks behind for its own kart only.
 - The pause screen shows one help panel per player, and each player toggles their own assists.
@@ -93,6 +93,7 @@ Our own code, build tooling and documentation. No game data, no Nintendo code, n
 ```
 docs/          architecture, measurements, policy
 integrations/  the native runtime integration
+mods/          the local multiplayer mod, source only
 scripts/       reproducible PowerShell/Python
 tests/         decoder tests and differential validation
 third_party/   the suyu submodule, pinned to a commit on our fork

@@ -175,7 +175,12 @@ Native fixed point sizes now reach checked vertex outputs, while programmable
 shader sizes are preserved; authored GPU tests verify exact point coverage. A real one-layer
 2D-array sampling regression covers the latest race-loading rejection. Raw and
 converted snapshot regressions verify all six faces at two mip levels; earlier
-HDR face reports read only face zero and carry explicit errata. Optional uniform
+HDR face reports read only face zero and carry explicit errata. AMD driver
+26.11.2 blits block-compressed images at a quarter of their size per axis, so
+BC1–BC5 snapshots now copy the stored blocks and decode them on the CPU (sRGB
+formats are linearized, as the RGBA8 blit did); other formats still blit.
+Gameplay never blits compressed images. With this, the full `--gpu` fixture
+(3,253 checks) passes again on that driver. Optional uniform
 captures copy actual GPU-bound ranges and retire them after their fence, with an
 authored GPU-write/offset regression. Actual MK8D startup reaches its owned window,
 Vulkan device/queue, three presentation textures, command-buffer setup, native

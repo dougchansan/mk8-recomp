@@ -49,8 +49,9 @@ Tested in suyu on two rigs with the 449-record build (`subsdk1` `2663e2c9…`, `
 - Pause: players 5, 7 and 8 opened the pause menu at 8 players; the cursor followed the pauser, the other pads did nothing, and resume worked.
 - Quit dialog: it follows the pauser and draws on a new layer above the pause buttons and race views (checked at 8 players with player 7 and at 4 players with player 1).
 - Quit: pause → Quit → Yes survived at 8 players (player 7), 5 players (player 1) and 4 players (player 1); the next 5-player race started with six live cells. 1.0.0 (431) crashed suyu here at 5 and 8 players: the module re-showed its extra view layers in the frame between the game hiding its race layers and freeing their GPU memory. The extra layers now show only while the game's own race layer is visible.
-- Grand Prix end: cups ended with no crash at 8 players (Mushroom, Flower, Star, Special, Banana) and 5 players (Banana, Leaf); the cup-grade telemetry counted all human players. The highlight reel played 354 commentary events with none skipped on the build just before the quit fix; not re-run on the final build.
-- Not tested: B to cancel the Quit dialog after the dialog change, quitting at 6 or 7 players, non-Windows hosts.
+- Grand Prix end: cups ended with no crash at 8 players (Mushroom, Flower, Star, Special, Banana) and 5 players (Banana, Leaf); the cup-grade telemetry counted all human players. The highlight reel played 354 commentary events with none skipped on the build just before the quit fix, and on the final build (8 players, after a Mushroom Cup) 379 more with none skipped.
+- Quit at 6 players (player 6) and 7 players (player 7) returned to the menu with suyu running. At 7 players, player 1's B left player 7's Quit dialog open, player 7's B closed it, and Resume continued the race with seven live views.
+- Not tested: non-Windows hosts, real hardware.
 
 ## Rooms/LAN and internet
 

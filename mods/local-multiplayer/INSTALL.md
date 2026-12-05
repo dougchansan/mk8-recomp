@@ -26,7 +26,7 @@ Choose **Multiplayer** on the main menu and pick 2P–8P. When the controller wi
 
 - Character and kart selection for every player, a full race, the standings and the next race, at 2–8 players.
 - Whole Grand Prix cups including the award ceremony: 16 cup ends at 4–8 players in an overnight run of 68 races (1.0.0), and 7 more at 5 and 8 players (1.1.0), with no crashes. All human players count toward the cup's star rating, and the replay commentary plays.
-- Any player can pause, at 2–8 players. The pause menu and its Quit dialog follow the player who paused; the other controllers do not move its cursor. Quitting a race was checked at 4, 5 and 8 players, followed by a new race.
+- Any player can pause, at 2–8 players. The pause menu and its Quit dialog follow the player who paused; the other controllers do not move its cursor. Quitting a race was checked at 4–8 players, followed by a new race; only the pauser's B cancels the Quit dialog.
 - Each player's controller accelerates and looks behind for their own kart only (checked at 2–8 players); steering was checked at 5 and 7 players.
 - The pause screen shows one help panel per player at 5–8 players, and each player toggles their own Smart Steering, Auto-Accelerate and tilt controls.
 - Frame rate on a Ryzen 9 9950X3D with a Radeon RX 9070 XT: a steady 60 FPS at 2–4 players; at 8 players a median of about 60 with dips to about 49.
@@ -35,7 +35,6 @@ Choose **Multiplayer** on the main menu and pick 2P–8P. When the controller wi
 
 - Only update 4.0.0 of the Switch 1 game.
 - The award ceremony keeps the game's single podium camera.
-- Not yet tested: cancelling the Quit dialog with B, and quitting at 6 or 7 players.
 - 5–8 players is local split-screen only. Online Play, Wireless Play and LAN Play keep the game's own limit of one or two players per console. LAN Play still unlocks (L + R + left stick on the main menu) and behaves as it does without the mod; no LAN race between two machines was played in testing.
 
 ## Changes in 1.1.0

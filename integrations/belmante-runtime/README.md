@@ -73,8 +73,12 @@ available with `NX_CACHED_READBACK=0`. Authored GPU-written full-HD pixel tests,
 native captures and the full component/GPU/counter controls pass. Upload and native
 TextureReadTexels allocation/lifetime remain unchanged.
 
-R221 permits concurrent stable focus checks while preserving per-call ownership,
-visibility and exclusive state transitions. R222 shares positive texture identity
+R221 permits concurrent stable focus checks while preserving exclusive state
+transitions. The focus gate now reuses a passing ownership/visibility probe for
+at most 1 ms per thread while the policy is unchanged (issue 7: the per-call
+`GetWindowThreadProcessId` cost over 1 µs on Windows 10 and dominated startup).
+Policy writes, rebinds and observed visibility changes still force a new probe;
+a hidden, minimized or closed window is seen within that interval. R222 shares positive texture identity
 entries across copied descriptors, with full field/type/generation revalidation;
 `NX_TEXTURE_IDENTITY_SHARED_CACHE=0` selects the original cache control. Both have
 authored concurrency/lifetime tests and passing full GPU/counter controls. Native
@@ -171,7 +175,12 @@ Native fixed point sizes now reach checked vertex outputs, while programmable
 shader sizes are preserved; authored GPU tests verify exact point coverage. A real one-layer
 2D-array sampling regression covers the latest race-loading rejection. Raw and
 converted snapshot regressions verify all six faces at two mip levels; earlier
-HDR face reports read only face zero and carry explicit errata. Optional uniform
+HDR face reports read only face zero and carry explicit errata. AMD driver
+26.11.2 blits block-compressed images at a quarter of their size per axis, so
+BC1–BC5 snapshots now copy the stored blocks and decode them on the CPU (sRGB
+formats are linearized, as the RGBA8 blit did); other formats still blit.
+Gameplay never blits compressed images. With this, the full `--gpu` fixture
+(3,253 checks) passes again on that driver. Optional uniform
 captures copy actual GPU-bound ranges and retire them after their fence, with an
 authored GPU-write/offset regression. Actual MK8D startup reaches its owned window,
 Vulkan device/queue, three presentation textures, command-buffer setup, native

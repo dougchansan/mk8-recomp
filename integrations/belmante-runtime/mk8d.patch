@@ -2242,7 +2242,7 @@
      auto it = g_vm.lower_bound(addr);
 --- /dev/null
 +++ b/runtime/src/mk8_focus_policy.cpp
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,132 @@
 +#include "native_perf.h"
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "mk8_focus_policy.h"
@@ -2309,13 +2309,39 @@
 + }if(signal){signal();continue;}if(!park)return;Sleep(5);}
 +}
 +
++// Probing the owned window costs a GetWindowThreadProcessId and two visibility
++// reads: about 20 ns per call on some Windows 11 hosts but over 1 us on Windows 10
++// (issue 7). The gate runs on every indirect dispatch and SVC, about 126 million
++// times in MK8D's startup, so a thread whose last probe admitted it reuses that
++// result for up to probe_interval_us while the policy revision is unchanged. A
++// policy write, a rebind or a visibility change seen by mk8_observe_display bumps
++// the revision and forces every thread to probe again on its next call; a window
++// that is hidden, minimized or closed without one is seen within one interval
++// and at most probe_stride further gate calls on that thread.
++constexpr uint32_t probe_stride=64;         // gate calls between clock reads
++constexpr uint64_t probe_interval_us=1000;  // longest reuse of an admitting probe
++uint64_t probe_now_us(){
++ static const uint64_t ticks_per_us=[]{LARGE_INTEGER f;QueryPerformanceFrequency(&f);return std::max<uint64_t>(1,uint64_t(f.QuadPart)/1000000);}();
++ LARGE_INTEGER t;QueryPerformanceCounter(&t);return uint64_t(t.QuadPart)/ticks_per_us;
++}
++
 +void focus_gate_impl() {
 + if(!enabled.load(std::memory_order_acquire))return;
-+ // Cache policy values only. Never cache ownership or visibility results.
++ // Cache policy values, and a passing ownership/visibility probe for at most one
++ // probe interval. Rejections are never cached.
 + static thread_local GateView view;
 + static thread_local uint64_t captured=~uint64_t(0);
++ static thread_local uint64_t admitted_at=0;
++ static thread_local uint32_t since_clock=0;
++ static thread_local bool admitted=false;
 + const auto revision=policy_revision.load(std::memory_order_acquire);
 + if(!(revision&1)){
++  if(admitted&&revision==captured){
++   if(++since_clock<probe_stride)return;
++   since_clock=0;
++   if(probe_now_us()-admitted_at<probe_interval_us)return;
++  }
++  admitted=false;
 +  if(revision!=captured){
 +   std::shared_lock guard(lock);
 +   view={display,generation,background,suspend,out_of_focus,logical_focus};
@@ -2326,8 +2352,11 @@
 +  // Every rejected or stale view is revalidated against current policy under
 +  // the exclusive lock. A stable closed owner still fails on that path.
 +  if(owned&&policy_revision.load(std::memory_order_acquire)==captured&&
-+     next==view.focus&&(view.background||view.focus==1||(!view.suspend&&!view.out_of_focus)))return;
++     next==view.focus&&(view.background||view.focus==1||(!view.suspend&&!view.out_of_focus))){
++   admitted=true;since_clock=0;admitted_at=probe_now_us();return;
++  }
 + }
++ admitted=false;
 + park_focus_gate();
 +}
 +
@@ -9319,7 +9348,149 @@
      if (!gpu_profile_on() || !g_queries || g_labels.size() >= kMarks) return;
      p_vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_queries, uint32_t(g_labels.size()));
      g_labels.push_back(label);
-@@ -437,9 +443,16 @@
+@@ -413,7 +419,141 @@
+     uint32_t w = 0, h = 0;
+     uint64_t draw = 0;
+     uint32_t raw_format = 0;  // NX_SNAP_RAW: the texels as stored (4-byte formats), written as .raw
++    // BC1-BC5 sources: the blocks as stored, decoded into s.buffer after the submit (see debug_snapshot)
++    Scratch blocks;
++    uint32_t bc_format = 0, level_w = 0, level_h = 0;
++    int32_t x0 = 0, y0 = 0;
+ };
++
++// Bytes per 4x4 block for the compressed formats a snapshot decodes on the CPU; 0 for every other format.
++uint32_t cpu_decoded_block_bytes(VkFormat format) {
++    switch (format) {
++    case VK_FORMAT_BC1_RGB_UNORM_BLOCK: case VK_FORMAT_BC1_RGB_SRGB_BLOCK:
++    case VK_FORMAT_BC1_RGBA_UNORM_BLOCK: case VK_FORMAT_BC1_RGBA_SRGB_BLOCK:
++    case VK_FORMAT_BC4_UNORM_BLOCK:
++        return 8;
++    case VK_FORMAT_BC2_UNORM_BLOCK: case VK_FORMAT_BC2_SRGB_BLOCK:
++    case VK_FORMAT_BC3_UNORM_BLOCK: case VK_FORMAT_BC3_SRGB_BLOCK:
++    case VK_FORMAT_BC5_UNORM_BLOCK:
++        return 16;
++    default:
++        return 0;
++    }
++}
++
++bool make_block_buffer(Scratch& s, uint64_t bytes) {
++    VkDevice d = vk_device();
++    VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
++    bi.size = bytes;
++    bi.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
++    if (p_vkCreateBuffer(d, &bi, nullptr, &s.buffer) != VK_SUCCESS) return false;
++    VkMemoryRequirements req{};
++    p_vkGetBufferMemoryRequirements(d, s.buffer, &req);
++    VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
++    ai.allocationSize = req.size;
++    ai.memoryTypeIndex = readback_memory_type(req.memoryTypeBits);
++    if (p_vkAllocateMemory(d, &ai, nullptr, &s.buffer_memory) != VK_SUCCESS) return false;
++    p_vkBindBufferMemory(d, s.buffer, s.buffer_memory, 0);
++    return true;
++}
++
++// One BC3/BC4-style 8-byte channel block: the value of texel i (0-15).
++uint8_t bc_channel(const uint8_t* block, unsigned i) {
++    const uint32_t a0 = block[0], a1 = block[1];
++    uint64_t bits = 0;
++    for (unsigned k = 0; k < 6; ++k) bits |= uint64_t(block[2 + k]) << (8 * k);
++    const uint32_t index = uint32_t(bits >> (3 * i)) & 7;
++    if (index == 0) return uint8_t(a0);
++    if (index == 1) return uint8_t(a1);
++    if (a0 > a1) return uint8_t(((8 - index) * a0 + (index - 1) * a1) / 7);
++    if (index == 6) return 0;
++    if (index == 7) return 255;
++    return uint8_t(((6 - index) * a0 + (index - 1) * a1) / 5);
++}
++
++// One BC1 colour block: texel i (0-15) as R, G, B, A bytes. BC2 and BC3 always use four colours.
++void bc_colour(const uint8_t* block, unsigned i, bool four_colours, bool punch_through, uint8_t out[4]) {
++    const uint32_t c0 = block[0] | block[1] << 8, c1 = block[2] | block[3] << 8;
++    const uint32_t indices = block[4] | block[5] << 8 | block[6] << 16 | uint32_t(block[7]) << 24;
++    uint32_t rgb[2][3];
++    for (unsigned k = 0; k < 2; ++k) {
++        const uint32_t c = k ? c1 : c0;
++        const uint32_t r = c >> 11 & 31, g = c >> 5 & 63, b = c & 31;
++        rgb[k][0] = r << 3 | r >> 2, rgb[k][1] = g << 2 | g >> 4, rgb[k][2] = b << 3 | b >> 2;
++    }
++    const uint32_t index = indices >> (2 * i) & 3;
++    const bool three_colours = !four_colours && c0 <= c1;
++    out[3] = 255;
++    for (unsigned ch = 0; ch < 3; ++ch) {
++        const uint32_t p = rgb[0][ch], q = rgb[1][ch];
++        if (index < 2) out[ch] = uint8_t(index ? q : p);
++        else if (!three_colours) out[ch] = uint8_t(index == 2 ? (2 * p + q) / 3 : (p + 2 * q) / 3);
++        else out[ch] = uint8_t(index == 2 ? (p + q) / 2 : 0);
++    }
++    if (three_colours && index == 3 && punch_through) out[3] = 0;
++}
++
++// What an RGBA8 UNORM blit writes for an sRGB channel: the linear value.
++uint8_t srgb_to_linear(uint8_t value) {
++    const float c = value / 255.0f;
++    const float linear = c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
++    return uint8_t(std::lround(std::clamp(linear, 0.0f, 1.0f) * 255.0f));
++}
++
++// Decodes a BC1-BC5 snapshot's blocks into its RGBA8 buffer, cropped like the blit it replaces.
++void decode_snapshot_blocks(const Snap& snap) {
++    void* source = nullptr;
++    void* target = nullptr;
++    VkDevice d = vk_device();
++    if (p_vkMapMemory(d, snap.blocks.buffer_memory, 0, VK_WHOLE_SIZE, 0, &source) != VK_SUCCESS) return;
++    if (p_vkMapMemory(d, snap.s.buffer_memory, 0, VK_WHOLE_SIZE, 0, &target) != VK_SUCCESS) {
++        p_vkUnmapMemory(d, snap.blocks.buffer_memory);
++        return;
++    }
++    const auto format = VkFormat(snap.bc_format);
++    const uint32_t block_bytes = cpu_decoded_block_bytes(format), blocks_wide = (snap.level_w + 3) / 4;
++    const bool srgb = format == VK_FORMAT_BC1_RGB_SRGB_BLOCK || format == VK_FORMAT_BC1_RGBA_SRGB_BLOCK ||
++                      format == VK_FORMAT_BC2_SRGB_BLOCK || format == VK_FORMAT_BC3_SRGB_BLOCK;
++    const auto* blocks = static_cast<const uint8_t*>(source);
++    auto* pixels = static_cast<uint8_t*>(target);
++    for (uint32_t y = 0; y < snap.h; ++y)
++        for (uint32_t x = 0; x < snap.w; ++x) {
++            const uint32_t tx = uint32_t(snap.x0) + x, ty = uint32_t(snap.y0) + y;
++            const uint8_t* block = blocks + (uint64_t(ty / 4) * blocks_wide + tx / 4) * block_bytes;
++            const unsigned i = (ty % 4) * 4 + tx % 4;
++            uint8_t out[4] = {0, 0, 0, 255};
++            switch (format) {
++            case VK_FORMAT_BC1_RGB_UNORM_BLOCK: case VK_FORMAT_BC1_RGB_SRGB_BLOCK:
++                bc_colour(block, i, false, false, out);
++                break;
++            case VK_FORMAT_BC1_RGBA_UNORM_BLOCK: case VK_FORMAT_BC1_RGBA_SRGB_BLOCK:
++                bc_colour(block, i, false, true, out);
++                break;
++            case VK_FORMAT_BC2_UNORM_BLOCK: case VK_FORMAT_BC2_SRGB_BLOCK:
++                bc_colour(block + 8, i, true, false, out);
++                out[3] = uint8_t((block[i / 2] >> (4 * (i & 1)) & 15) * 17);
++                break;
++            case VK_FORMAT_BC3_UNORM_BLOCK: case VK_FORMAT_BC3_SRGB_BLOCK:
++                bc_colour(block + 8, i, true, false, out);
++                out[3] = bc_channel(block, i);
++                break;
++            case VK_FORMAT_BC4_UNORM_BLOCK:
++                out[0] = bc_channel(block, i);
++                break;
++            case VK_FORMAT_BC5_UNORM_BLOCK:
++                out[0] = bc_channel(block, i);
++                out[1] = bc_channel(block + 8, i);
++                break;
++            default:
++                break;
++            }
++            if (srgb)
++                for (unsigned ch = 0; ch < 3; ++ch) out[ch] = srgb_to_linear(out[ch]);
++            std::memcpy(pixels + (uint64_t(y) * snap.w + x) * 4, out, 4);
++        }
++    p_vkUnmapMemory(d, snap.s.buffer_memory);
++    p_vkUnmapMemory(d, snap.blocks.buffer_memory);
++}
+ std::vector<Snap> g_snaps;
+ 
+ }  // namespace
+@@ -437,9 +577,16 @@
  uint32_t g_snap_layer = 0, g_snap_level = 0;  // which layer and level the next debug_snapshot reads (nvn_draw.cpp)
  
  void debug_snapshot(VkCommandBuffer cb, GpuImage& img, uint64_t draw) {
@@ -9338,7 +9509,7 @@
      // NX_SNAP_CROP=x,y,w,h (fractions of the image): only that part (8 MB per whole 1080p snapshot otherwise).
      static float crop[4] = {0, 0, 1, 1};
      static const bool cropped = [] {
-@@ -448,9 +461,12 @@
+@@ -448,9 +595,12 @@
      }();
      int32_t x0 = 0, y0 = 0;
      if (cropped) {
@@ -9354,7 +9525,7 @@
      }
      static const bool raw_early = std::getenv("NX_SNAP_RAW") != nullptr;
      const bool wide = raw_early && img.format == VK_FORMAT_R16G16B16A16_SFLOAT;  // 8-byte texels: a buffer twice as wide
-@@ -464,12 +480,15 @@
+@@ -464,14 +614,39 @@
      // height, VkFormat, then the texels): an RGBA8 blit rounds small floats to 0..2.
      static const bool raw = std::getenv("NX_SNAP_RAW") != nullptr;
      if (raw && (img.format == VK_FORMAT_R32_SFLOAT || img.format == VK_FORMAT_R16G16_SFLOAT ||
@@ -9371,8 +9542,32 @@
 +        readback_host_barrier(cb, snap.s.buffer);
          if (back != VK_IMAGE_LAYOUT_UNDEFINED) transition(cb, img, back);
          snap.raw_format = uint32_t(img.format);
++        g_snaps.push_back(snap);
++        return;
++    }
++    // AMD driver 26.11.2 blits block-compressed images wrongly: only the top-left quarter of each axis arrives.
++    // BC1-BC5 snapshots therefore copy the level's blocks as stored and decode them on the CPU after the submit.
++    if (const uint32_t block_bytes = cpu_decoded_block_bytes(img.format)) {
++        const uint64_t bytes = uint64_t((width + 3) / 4) * ((height + 3) / 4) * block_bytes;
++        if (!make_block_buffer(snap.blocks, bytes)) {
++            snap.blocks.destroy(vk_device());
++            snap.s.destroy(vk_device());
++            if (back != VK_IMAGE_LAYOUT_UNDEFINED) transition(cb, img, back);
++            return;
++        }
++        VkBufferImageCopy r{};
++        r.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, layer, 1};
++        r.imageExtent = {width, height, 1};
++        p_vkCmdCopyImageToBuffer(cb, img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, snap.blocks.buffer, 1, &r);
++        readback_host_barrier(cb, snap.blocks.buffer);
++        if (back != VK_IMAGE_LAYOUT_UNDEFINED) transition(cb, img, back);
++        snap.bc_format = uint32_t(img.format);
++        snap.level_w = width, snap.level_h = height, snap.x0 = x0, snap.y0 = y0;
++        if (raw_early) snap.raw_format = VK_FORMAT_R8G8B8A8_UNORM;
          g_snaps.push_back(snap);
-@@ -480,7 +499,7 @@
+         return;
+     }
+@@ -480,7 +655,7 @@
      dst.format = VK_FORMAT_R8G8B8A8_UNORM;
      transition(cb, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
      VkImageBlit blit{};
@@ -9381,7 +9576,7 @@
      blit.srcOffsets[0] = {x0, y0, 0};
      blit.srcOffsets[1] = {x0 + int32_t(snap.w), y0 + int32_t(snap.h), 1};
      blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-@@ -492,13 +511,52 @@
+@@ -492,14 +667,54 @@
      r.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
      r.imageExtent = {snap.w, snap.h, 1};
      p_vkCmdCopyImageToBuffer(cb, snap.s.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, snap.s.buffer, 1, &r);
@@ -9432,9 +9627,11 @@
  void debug_snapshots_write() {  // after the submit's fence
 +    if (!g_snaps.empty()) plat::make_dirs(plat::data_root() + "/frames");
      for (Snap& snap : g_snaps) {
++        if (snap.bc_format) decode_snapshot_blocks(snap);
          void* p = nullptr;
          if (snap.raw_format == VK_FORMAT_R16G16B16A16_SFLOAT &&
-@@ -514,6 +572,18 @@
+             p_vkMapMemory(vk_device(), snap.s.buffer_memory, 0, VK_WHOLE_SIZE, 0, &p) == VK_SUCCESS) {
+@@ -514,6 +729,18 @@
              }
              log("snapshot %llx: %ux%u rgba16f, %llu NaN, %llu Inf of %llu values, largest finite %g", (unsigned long long)snap.draw, snap.w,
                  snap.h, (unsigned long long)nan, (unsigned long long)inf, (unsigned long long)n, big);
@@ -9453,7 +9650,15 @@
              p_vkUnmapMemory(vk_device(), snap.s.buffer_memory);
          } else if (snap.raw_format && p_vkMapMemory(vk_device(), snap.s.buffer_memory, 0, VK_WHOLE_SIZE, 0, &p) == VK_SUCCESS) {
              char name[64];
-@@ -552,7 +622,9 @@
+@@ -529,6 +756,7 @@
+             write_ppm(snap.s, snap.w, snap.h, 0, snap.draw);  // frames/00000_<draw in hex>.ppm
+         }
+         snap.s.destroy(vk_device());
++        snap.blocks.destroy(vk_device());
+     }
+     g_snaps.clear();
+ }
+@@ -552,7 +780,9 @@
  
  bool zero_draws_on() {
      static const bool on = std::getenv("NX_ZERO_DRAWS") != nullptr;
@@ -9464,7 +9669,7 @@
  }
  
  void zero_draws_begin_submit(VkCommandBuffer cb) {
-@@ -570,7 +642,8 @@
+@@ -570,7 +800,8 @@
  // Around one draw call (inside the render pass). Returns false when this submit's queries are used up.
  bool zero_draws_begin(VkCommandBuffer cb, const std::string& label) {
      if (!zero_draws_on() || !g_zero_pool || g_zero_labels.size() >= kZeroQueries) return false;
@@ -9474,7 +9679,7 @@
      g_zero_labels.push_back(label);
      return true;
  }
-@@ -590,7 +663,8 @@
+@@ -590,7 +821,8 @@
  }
  
  void zero_draws_log() {
@@ -9484,7 +9689,7 @@
      std::vector<std::pair<uint64_t, std::string>> zero;
      for (auto& [label, z] : g_zero_stats)
          if (z.samples == 0) zero.push_back({z.draws, label});
-@@ -598,6 +672,14 @@
+@@ -598,6 +830,14 @@
      log("zero draws: %zu of %zu shader pairs produced no pixel", zero.size(), g_zero_stats.size());
      for (size_t k = 0; k < zero.size() && k < 25; k++)
          log("zero draws: %6llu x %s", (unsigned long long)zero[k].first, zero[k].second.c_str());
@@ -17659,7 +17864,7 @@
 +}
 --- /dev/null
 +++ b/tests/focus_policy_test.cpp
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,141 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "mk8_focus_policy.h"
 +#include "platform.h"
@@ -17769,11 +17974,35 @@
 +  check(all_bound);check(rebound_calls.load()>=100&&rebound_failures.load()==0);
 +  check(c.validate_reply());check(GetForegroundWindow()!=window);
 + }
++ // An admitted thread reuses its probe for a bounded interval only: hiding the
++ // window without any policy write must still park a spinning reader promptly,
++ // and showing it again must release the reader.
++ {
++  nx::mk8_focus_notification([]{});uint8_t park_flags[4]={0,0,1,0};nx::IpcCtx park_policy;park_policy.cmd=13;park_policy.in=park_flags;park_policy.in_size=4;
++  ShowWindow(window,SW_SHOWNOACTIVATE);check(nx::mk8_prepare_focus(park_policy)==0);park_policy.commit_reply();
++  std::atomic<bool> reading=true;std::atomic<uint64_t> passes=0;
++  std::thread reader([&]{while(reading.load(std::memory_order_acquire)){nx::mk8_focus_gate();++passes;}});
++  while(passes.load()<100000)std::this_thread::yield();
++  ShowWindow(window,SW_HIDE);const auto hidden_at=std::chrono::steady_clock::now();
++  uint64_t last=passes.load();bool parked_soon=false;
++  do{Sleep(20);const auto now=passes.load();if(now==last){parked_soon=true;break;}last=now;}while(std::chrono::steady_clock::now()-hidden_at<std::chrono::milliseconds(500));
++  ShowWindow(window,SW_SHOWNOACTIVATE);const auto resume_from=passes.load();const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(2);
++  while(passes.load()==resume_from&&std::chrono::steady_clock::now()<deadline)Sleep(1);
++  const bool resumed_after=passes.load()>resume_from;
++  reading.store(false,std::memory_order_release);reader.join();
++  check(parked_soon);check(resumed_after);check(GetForegroundWindow()!=window);
++  // Restore the background policy the remaining hidden-window rebinding checks use.
++  uint8_t background_again[4]={0,1,1,0};nx::IpcCtx restore_background;restore_background.cmd=13;restore_background.in=background_again;restore_background.in_size=4;
++  check(nx::mk8_prepare_focus(restore_background)==0);restore_background.commit_reply();
++ }
 + // Rebinding must invalidate readers' old HWND, even when the old owner is destroyed.
 + auto rebound=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW,cls.lpszClassName,L"rebound focus fixture",WS_POPUP,16,16,16,16,nullptr,nullptr,cls.hInstance,nullptr);
 + check(rebound!=nullptr);nx::mk8_bind_display(rebound,1);DestroyWindow(window);window=rebound;
 + nx::mk8_focus_gate();check(c.validate_reply());check(GetForegroundWindow()!=window);
-+ DestroyWindow(window);check(!c.validate_reply());bool rejected=false;try{nx::mk8_focus_gate();}catch(const std::exception&){rejected=true;}check(rejected);
++ // A closed owner is rejected within one probe interval of the last passing probe.
++ DestroyWindow(window);check(!c.validate_reply());bool rejected=false;const auto closed_at=std::chrono::steady_clock::now();
++ do{try{nx::mk8_focus_gate();}catch(const std::exception&){rejected=true;}}while(!rejected&&std::chrono::steady_clock::now()-closed_at<std::chrono::milliseconds(100));
++ check(rejected);
 + rejected=false;try{c.commit_reply();}catch(const std::exception&){rejected=true;}check(rejected);
 + std::cout<<"focus_policy checks="<<n<<" PASS\n";return 0;
 +}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

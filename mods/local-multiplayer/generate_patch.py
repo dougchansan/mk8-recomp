@@ -76,21 +76,14 @@ REPLACEMENTS = {
     # Handheld's place in the nine-handler list {Npad 0..7, Handheld}: `mov w2, #8`.
     0xC9E74:'02018052', 0x7DEA7C:'02018052', 0x7DEBA0:'02018052',
     0x7DED64:'02018052', 0x7DEE78:'02018052',
-    # End-of-GP results (claude-campaign-20261202): the tier loop 0x553A5C reads one int per human from a 4-entry
-    # array [mgr + 0x17C + 4i]; with 5..8 humans i = 4 read past it and the Prepare Thread faulted at 0x553AEC. The loop
-    # only keeps the highest 0..3 tier, so it stops after i = 3. The redundant reload the native instruction (w8 still
-    # holds the stored value) becomes the increment, and the tail continues while i < 4 and i < n.
-    0x553B24:'BF120071',  # cmp w21, #4 (authored bound)
-    0x553B28:'A232487A',  # ccmp w21, w8, #2, lo
     # Keep/Throw item step: after the bounded owner lookup (BL at 0x17A98), go to its null test at 0x17AAC.
     0x017A9C:'04000014',  # b 0x17AAC
 }
 REPLACEMENTS.update({address:'1F200071' for address in DESCRIPTOR_GUARDS})
 # Records whose replacement is the original word of another site (an instruction moved within its function), read from
-# the user's dump at generation time: site -> the site whose original word it takes.
-MOVED = {
-    0x553B0C: 0x553B24,  # the tier loop's increment, moved up from 0x553B24
-}
+# the user's dump at generation time: site -> the site whose original word it takes. None at present (V3-GP-end dropped the
+# tier loop's moved increment).
+MOVED = {}
 HOOKS = {
     0x8CE11C: ('mk8_hook_v3_ui_init', True),
     0x8CE17C: ('mk8_hook_v3_ui_dispatch', True),
@@ -244,7 +237,9 @@ HOOKS = {
     # 0x4BBBAC are guarded for p >= 4; the entry of the cursor update 0x8C074C carries the native-skip switch. All inert for
     # R <= 4 and for indices 0..3 (BL-for-BL records tail-branch to the native).
     # S2-D (the decide) adds 0x8C4660 and 0x435A84 at the end of the list below.
-    0x8C46A8:('mk8_hook_s2_desc_hk',True),
+    # V3-pause-owner re-points the four descriptor-read records (0x8C46A8 here, the Button reads below): its stubs serve the race
+    # page's + Hotkey for p = 4..7 and the proxied pause menu for p = 0..3, and hand every other call to S2's stubs unchanged.
+    0x8C46A8:('mk8_hook_v3po_desc_hk',True),
     0x8C472C:('mk8_hook_s2_isel',True),
     0x4BBC7C:('mk8_hook_s2_desc_ev',True),
     0x4BC4DC:('mk8_hook_s2_push',True),
@@ -365,22 +360,54 @@ HOOKS = {
     0x51C904:('mk8_extended_get_handle',True),
     # Pause init, after its players 0..3 loop: scene gate bits 4..n-1 in page+0x1A8 (multiplayer only).
     0x53E27C:('mk8_hook_v3pg_bits',True),
-    # End-of-GP crash/hang at 5..8 humans: the replay's RecorderVoice walks stale voice events and racer sound
-    # objects. With 5..8 humans it returns at once; 1..4 run it natively (runtime/v3_voice_guard.S). B record.
-    0x3A8484:('mk8_hook_v3_voice_skip',False),
-    # End-of-GP award evaluators: their shared player count [obj + 0x30] is capped at 4 (runtime/v3_voice_guard.S).
-    0x5519E4:('mk8_hook_v3_award_count',True),
+    # V3-pause-owner (runtime/v3_pause_owner.S): the owner decrement of the pause open (owner 4..7 -> proxy slot owner & 3,
+    # real owner recorded) and the cursor poll's descriptor read (the proxy slot reads the real owner's pad on that page).
+    0x53E06C:('mk8_hook_v3po_owner',True),
+    0x8C0660:('mk8_hook_v3po_poll',True),
+    # V3-pause-owner, the Quit dialog (runtime/v3_pause_owner.S): the B cancel descriptor read of the dialog page's input
+    # virtual (the dialog opened by the proxied pause page reads the real owner's pad for slot k).
+    0x49DE38:('mk8_hook_v3po_dlgb',True),
+    # V3-dialog-layer (runtime/v3_dialog_layer.S): the getter call of the dialog page open whose result is unused; the dialog
+    # is put on layer 18 when its requester page is on a mod layer (13..0xFE), else back on 12, then the native getter runs.
+    0x49D418:('mk8_hook_v3dl_open',True),
+    # End-of-GP at 5..8 humans (runtime/v3_gp_end.S, V3-GP-end; re-pointed from runtime/v3_voice_guard.S). The RecorderVoice
+    # playback entry (B record): 1..4 humans run natively; 5..8 skip a frame whose event count exceeds the recorder's capacity.
+    0x3A8484:('mk8_hook_v3ge_voice',False),
+    # The award setup's human count: capped at 8 (4 with mk8_v3ge_off), so humans 5..8 count toward the cup's award grade.
+    0x5519E4:('mk8_hook_v3ge_count',True),
     # Keep/Throw item step 0x17A28: the holder's ItemOwner lookup is bounded (v3_voice_guard.S); 0x17A9C skips the
     # native lookup (REPLACEMENTS).
     0x017A98:('mk8_hook_v3_item_owner',True),
-    # Racer-position helper 0xD0C68: a stale view slot falls back to slot 0 (v3_voice_guard.S).
-    0x0D0CD8:('mk8_hook_v3_view_target',True),
+    # Racer-position helper 0xD0C68: a stale view slot falls back to slot 0, and for 5..8 humans so does an index past the
+    # table's built slot count (v3_gp_end.S, re-pointed from v3_voice_guard.S).
+    0x0D0CD8:('mk8_hook_v3ge_view',True),
+    # V3-GP-end (a): the award evaluators' seven human -> seat reads (index 4..7 from the racer entry map) and eight status-slot
+    # addresses (index 4..7 in the module shadow). Every stub replays the native word for index 0..3.
+    0x551A08:('mk8_hook_v3ge_seat_551A08',True),
+    0x551BA0:('mk8_hook_v3ge_seat_551BA0',True),
+    0x552088:('mk8_hook_v3ge_seat_552088',True),
+    0x552E9C:('mk8_hook_v3ge_seat_552E9C',True),
+    0x553158:('mk8_hook_v3ge_seat_553158',True),
+    0x5534D8:('mk8_hook_v3ge_seat_5534D8',True),
+    0x553AA4:('mk8_hook_v3ge_seat_553AA4',True),
+    0x551A44:('mk8_hook_v3ge_slot_551A44',True),
+    0x551A70:('mk8_hook_v3ge_slot_551A70',True),
+    0x551A8C:('mk8_hook_v3ge_slot_551A8C',True),
+    0x551AA4:('mk8_hook_v3ge_slot_551AA4',True),
+    0x551BE0:('mk8_hook_v3ge_slot_551BE0',True),
+    0x552110:('mk8_hook_v3ge_slot_552110',True),
+    0x552F24:('mk8_hook_v3ge_slot_552F24',True),
+    0x553034:('mk8_hook_v3ge_slot_553034',True),
+    # V3-GP-end (b): the RecorderVoice playback's two calls. 5..8 humans: the sound object only when its chain checks out, and
+    # no play call without one; 1..4 tail-branch to the native callees.
+    0x3A8528:('mk8_hook_v3ge_voice_d',True),
+    0x3A8538:('mk8_hook_v3ge_voice_play',True),
     0x51CBD0:('mk8_extended_get_handle',True),
     0x4BC554:('mk8_hook_s2_guard_13d234',True),
     0x4BC574:('mk8_hook_s2_guard_13d2bc',True),
-    0x8C4AA0:('mk8_hook_s2_desc_btn',True),
-    0x8C4DF0:('mk8_hook_s2_desc_btn',True),
-    0x8C527C:('mk8_hook_s2_desc_btn',True),
+    0x8C4AA0:('mk8_hook_v3po_desc_btn',True),
+    0x8C4DF0:('mk8_hook_v3po_desc_btn',True),
+    0x8C527C:('mk8_hook_v3po_desc_btn',True),
     0x8CC970:('mk8_hook_s2_poll',True),
     0x8C074C:('mk8_hook_s2_curtick',False),
     # S2-D: P5 (and P6..P8) press A to choose a character. 0x8C4660 is the p = 4 pane gate the native instruction of Hotkey::UpdateAll

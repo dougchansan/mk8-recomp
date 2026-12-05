@@ -2,7 +2,7 @@
 
 Mario Kart 8 Deluxe on PC, three ways:
 
-- **Local multiplayer for 2–8 players** in one race, on one screen. This is a mod for the Switch game, played in the suyu emulator. Version 1.0.0 is the first release.
+- **Local multiplayer for 2–8 players** in one race, on one screen. This is a mod for the Switch game, played in the suyu emulator. Version 1.1.0 is the current source.
 - **A static recompiler inside suyu.** It translates the game's AArch64 code to native x86-64 ahead of time. It reached 56–60 FPS in September 2026, and its releases live in the suyu fork.
 - **A standalone native runtime**: recompiled CPU code with native graphics, audio, input and storage, without the emulator. It is still in development and has no release.
 
@@ -12,7 +12,7 @@ This repository is `dougchansan/mk8-recomp`.
 
 | Track | State | Details |
 |---|---|---|
-| Local multiplayer mod | **1.0.0**: 2–8 players tested in suyu | [below](#local-multiplayer-28-players) |
+| Local multiplayer mod | **1.1.0**: 2–8 players tested in suyu | [below](#local-multiplayer-28-players) |
 | Static recompiler in suyu | v0.0.11 (September 2026); no longer developed here | [below](#static-recompiler-in-suyu-historical) |
 | Native runtime | In development: single-player Mushroom Cup at 59.5–60 FPS in measured runs; 5–8 players far from full speed | [below](#native-runtime-in-development) |
 
@@ -37,13 +37,17 @@ Build: see [`BUILD.md`](mods/local-multiplayer/BUILD.md) (LLVM, Python 3.12 and 
 - 2–8 players: character and kart selection, a full race, the standings and the next race.
 - Each controller drives and looks behind for its own kart only.
 - The pause screen shows one help panel per player, and each player toggles their own assists.
+- Any player 1–8 can pause. The pause menu and the Quit dialog follow the player who paused; quitting a race works at 4, 5 and 8 players.
+- Whole Grand Prix cups at 5–8 players end with no crashes; every human player counts toward the cup's star rating, and the replay commentary plays.
 - Frame rate on a Ryzen 9 9950X3D with a Radeon RX 9070 XT: a steady 60 FPS at 2–4 players; at 8 players a median of about 60 with dips to about 49.
 
 **Known limits**
 - Only the Switch 1 game's update 4.0.0.
-- Only players 1–4 can open the pause menu; players 5–8's + button is ignored, and nothing locks up.
 - 5–8 players is local split-screen only. Online, Wireless and LAN Play keep the game's own limit of one or two players per console. LAN Play behaves as it does without the mod; no LAN race between two machines was played.
-- With players 5–8 in a Grand Prix, only players 1–4 count toward the cup's star rating, the replay commentary voice is skipped, and the award camera may show player 1's view. This keeps the cup end from crashing. An overnight run of 68 races at 4–8 players, across 16 cups, ended every cup with no crashes.
+- The award ceremony keeps the game's single podium camera.
+- Not yet tested: cancelling the Quit dialog with B, quitting at 6 or 7 players, Linux and macOS hosts.
+
+**1.1.0 changes:** players 5–8 can pause; the Quit dialog draws above the pause buttons and the race views; all human players count toward the star rating; the replay commentary plays at 5–8 players. It also fixes a 1.0.0 crash: quitting a race with 5–8 players from the pause menu closed suyu.
 
 The full test record is in [multiplayer acceptance](docs/multiplayer-acceptance.md).
 

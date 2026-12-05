@@ -444,7 +444,7 @@ static void v2_pass(mk8_c12_block *b, uintptr_t main, uintptr_t rlm, uintptr_t d
 EXPORT void mk8_c12_frame(void *rlm_pointer) {
     mk8_c12_block *b = block();
     uintptr_t rlm = (uintptr_t)rlm_pointer, main = main_base(), d11;
-    uint32_t mask = 0, flags;
+    uint32_t mask = 0, flags, native_on;
     b->calls[2]++;
     if (!guard(b, rlm, 2, main)) {
         return;
@@ -474,11 +474,18 @@ EXPORT void mk8_c12_frame(void *rlm_pointer) {
     }
     b->l11_ok++;
     flags = u16_at(d11, 0x78);
-    if (mk8_c12_v2_on) {
+    {
+        /* Quit from the pause menu (measured, quitcrash qc3..qc6): the native rect writer hides layers 2..5 one frame
+         * before the race unbinds its render owner and frees the views' GPU memory. Showing layer 11 in that frame
+         * made suyu draw from freed constant buffers and crash. Show it only while native layer 5 is visible. */
+        uintptr_t d5 = layer_at(main, 5);
+        native_on = ok(d5) && u32_at(d5, 0x84) == 5 && (u16_at(d5, 0x78) & 1u);
+    }
+    if (mk8_c12_v2_on && native_on) {
         b->v2_calls++;
         v2_pass(b, main, rlm, d11, flags);
     } else {
-        /* V2 was switched off after this module showed layer 11: hide it again, once, in the native order. */
+        /* V2 is off, or the native views are hidden: hide layer 11 again, once, in the native order. */
         if (b->shown_d11 == d11) {
             if (flags & 2u) {
                 native_active(main, d11, 0);

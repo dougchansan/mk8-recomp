@@ -25,16 +25,22 @@ SITES = {
     0x51CBD0: 4,
     # Pause init, after the players 0..3 loop.
     0x53E27C: 4,
-    # RecorderVoice playback entry.
-    0x3A8484: 4,
-    # Award evaluator setup.
+    # V3-pause-owner: the pause open's owner decrement and the cursor poll's descriptor read.
+    0x53E06C: 4,
+    0x8C0660: 4,
+    # V3-pause-owner: the dialog page's B cancel descriptor read. V3-dialog-layer: the dialog page open's unused getter call.
+    0x49DE38: 4,
+    0x49D418: 4,
+    # RecorderVoice playback entry and its two calls.
+    0x3A8484: 4, 0x3A8528: 4, 0x3A8538: 4,
+    # Award evaluator setup, the evaluators' seat reads and status-slot addresses.
     0x5519E4: 4,
+    0x551A08: 4, 0x551BA0: 4, 0x552088: 4, 0x552E9C: 4, 0x553158: 4, 0x5534D8: 4, 0x553AA4: 4,
+    0x551A44: 4, 0x551A70: 4, 0x551A8C: 4, 0x551AA4: 4, 0x551BE0: 4, 0x552110: 4, 0x552F24: 4, 0x553034: 4,
     # Keep/Throw item owner lookup..
     0x17A98: 4, 0x17A9C: 4,
     # Racer-position helper view slot.
     0xD0CD8: 4,
-    # End-of-GP tier loop.;.
-    0x553B0C: 4, 0x553B24: 4, 0x553B28: 4,
     0x406DB8: 4,
     0x406C7C: 4,
     0x8CE11C: 4,
@@ -424,7 +430,7 @@ for _site in _status['hooks']:
 SITES.update({address: 4 for address in STATUS_SITES})
 # SHA-256 of the original bytes of every patch location, concatenated in address order. It pins all of them as strongly
 # as the bytes themselves would, without this repo carrying any original word: the words are read from the user's dump.
-SITES_SHA256 = '9063c3941ee8927746020c69978839eecfb34ee7e77eb8abdadc539fe0308af5'
+SITES_SHA256 = 'e625407525eb1569cf74c5dcca1a8cfc901fd33deea6b5b5f5e1e7324a20565d'
 
 
 class _DumpWords(Mapping):

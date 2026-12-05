@@ -2,6 +2,10 @@
 /* End-of-Grand-Prix crashes at 5..8 humans (claude-campaign-20261202); 4 players end the cup normally.
  * Assembly only and small.
  *
+ * Since V3-GP-end (runtime/v3_gp_end.S) the records of stubs 1, 2 and 4 below point at its stubs, which keep their native
+ * and fallback paths and lift the limits (award count 8, checked replay voice, slot-count bound); the tier-loop
+ * REPLACEMENTS are gone. Those three stubs stay here, unreferenced, so that no later text entry moves. Stub 3 is live.
+ *
  * 1. mk8_hook_v3_voice_skip: B at main+0x3A8484, the first instruction of the replay's
  *    RecorderVoice playback. After the last race it walks stale voice events and racer sound objects (measured:
  *    a jump to null through a sound object's cached view [D + 0x258]; with those calls skipped, a loop over a
@@ -32,9 +36,8 @@
  *    If the slot is null or its vt+0x150 does not point into main's text, the helper uses slot 0 (player 1's view)
  *    instead. x8 = KD + 8 * idx and x9 = idx (clamped < 12) on entry; x8, x9, x16, x17 and the flags are dead after.
  *
- * The other end-of-GP fixes: the tier loop 0x553A5C also stops at four humans (REPLACEMENTS at
- * 0x553B0C/0x553B24/0x553B28 in generate_patch.py, kept as defence in depth), and the Award's camera director keeps
- * the native four view directors (mk8_v21_zcount, runtime/c12_v21.c).
+ * The other end-of-GP fix: the Award's camera director keeps the native four view directors (mk8_v21_zcount,
+ * runtime/c12_v21.c). (Until V3-GP-end the tier loop 0x553A5C also stopped at four humans through REPLACEMENTS.)
  */
 #include "orig_words.h"
 .section .text.hooks,"ax",%progbits

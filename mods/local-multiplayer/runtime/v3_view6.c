@@ -220,6 +220,10 @@ static void view6(mk8_v3g_block *b, uintptr_t rlm, uintptr_t g) {
         skip(b, GS_LAYER);
         return;
     }
+    if (!(*(const volatile uint16_t *)(d5 + 0x78) & 1u)) {   /* native views hidden (quit teardown, see c12_view5.c): do not show layer 0 */
+        skip(b, GS_RLM);
+        return;
+    }
     owner = ok(g) ? ptr_at(g, 0x298) : 0;
     if (!ptr_at(d0, 0x1020) && ok(owner)) {
         NATIVE(void (*)(uintptr_t, uintptr_t), 0x3ccca4)(rlm, owner);      /* bind the 3D Back list to the render owner */

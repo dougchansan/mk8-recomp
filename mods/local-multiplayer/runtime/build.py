@@ -678,6 +678,68 @@ V3H_SITE = (0x8C4648, 'mk8_hook_v3h_gate', W(0x8C4648), I(0x8C4648) + "; player 
 V3H_SPECS = (
     ('magic', 'u64', 1, 0x00), ('version', 'u32', 1, 0x08), ('last_p', 'u32', 1, 0x0C), ('calls', 'u64', 1, 0x10),
     ('updates', 'u64', 4, 0x18), ('refused', 'u64', 4, 0x38))
+# V3-pause-owner (runtime/v3_pause_owner.c, v3_pause_owner.S): players 5..8 pause the race and drive the Resume/Quit menu.
+# Two new BL records (the owner decrement of the pause open, the cursor poll's descriptor read); four S2 BL records are
+# re-pointed at stubs that hand every call they do not serve to S2's stubs; the link wraps V3-hotkey's mk8_v3h_gate.
+V3PO_SITES = (
+    (0x53E06C, 'mk8_hook_v3po_owner', W(0x53E06C), I(0x53E06C) + '; the owner decrement of the pause page open 0x53DF34'),
+    (0x8C0660, 'mk8_hook_v3po_poll', W(0x8C0660), I(0x8C0660) + '; the descriptor read of the cursor poll 0x8C05F4'),
+    (0x49DE38, 'mk8_hook_v3po_dlgb', W(0x49DE38), I(0x49DE38) + "; the B cancel descriptor read of the dialog page's input 0x49DDD4"))
+V3PO_REPOINTED = {0x8C46A8: 'mk8_hook_v3po_desc_hk', 0x8C527C: 'mk8_hook_v3po_desc_btn',
+                  0x8C4AA0: 'mk8_hook_v3po_desc_btn', 0x8C4DF0: 'mk8_hook_v3po_desc_btn'}
+M5A_RESUMES['mk8_hook_v3po_poll_native_b'] = 0x8CF66C
+M5A_RESUMES['mk8_hook_v3po_dlgb_native_b'] = 0x8CF66C
+V3PO_SPECS = (
+    ('magic', 'u64', 1, 0x00), ('version', 'u32', 1, 0x08), ('active', 'u32', 1, 0x0C), ('page', 'u64', 1, 0x10),
+    ('page_vt', 'u64', 1, 0x18), ('race', 'u64', 1, 0x20), ('real', 'u32', 1, 0x28), ('slot', 'u32', 1, 0x2C),
+    ('opens_proxy', 'u32', 1, 0x30), ('opens_native', 'u32', 1, 0x34), ('clears', 'u32', 1, 0x38), ('stale', 'u32', 1, 0x3C),
+    ('last_owner', 'u32', 1, 0x40), ('race_calls', 'u32', 1, 0x44), ('race_updates', 'u64', 4, 0x48),
+    ('race_refused', 'u64', 4, 0x68), ('race_desc', 'u64', 4, 0x88), ('poll_reroutes', 'u64', 1, 0xA8),
+    ('hk_reroutes', 'u64', 1, 0xB0), ('btn_reroutes', 'u64', 1, 0xB8), ('refused', 'u64', 1, 0xC0),
+    ('dlg_poll', 'u64', 1, 0xC8), ('dlg_btn', 'u64', 1, 0xD0), ('dlg_b', 'u64', 1, 0xD8), ('gone', 'u32', 1, 0xE0))
+V3PO_SIZE = 0xE8
+V3PO_ENTRIES = ('mk8_hook_v3po_owner', 'mk8_hook_v3po_poll', 'mk8_hook_v3po_desc_hk', 'mk8_hook_v3po_desc_btn',
+                '__wrap_mk8_v3h_gate', 'mk8_v3po_desc', 'mk8_v3po_poll', 'mk8_v3po_dlgb', 'mk8_hook_v3po_dlgb')
+# V3-dialog-layer (runtime/v3_dialog_layer.c, v3_dialog_layer.S): the dialog page goes on a new full-screen 2D layer 18 when the
+# page that opened it is on a mod layer (13..0xFE: the race pause page on 16), else on its native 12. One new BL record (the
+# dialog open's unused getter call); the link wraps V3-view78's mk8_v3e_layers, which builds layer 18 after layer 16.
+V3DL_SITE = (0x49D418, 'mk8_hook_v3dl_open', W(0x49D418), I(0x49D418) + '; the unused getter call of the dialog page open 0x49D404')
+M5A_RESUMES['mk8_hook_v3dl_open_native_b'] = 0x8CF5B0
+V3DL_SPECS = (
+    ('magic', 'u64', 1, 0x00), ('version', 'u32', 1, 0x08), ('last_want', 'u32', 1, 0x0C), ('layer', 'u64', 1, 0x10),
+    ('creates', 'u32', 1, 0x18), ('create_fail', 'u32', 1, 0x1C), ('opens', 'u64', 1, 0x20), ('raised', 'u64', 1, 0x28),
+    ('lowered', 'u64', 1, 0x30), ('kept', 'u64', 1, 0x38), ('last_req', 's32', 1, 0x40), ('last_req_layer', 'u32', 1, 0x44))
+V3DL_SIZE = 0x50
+V3DL_ENTRIES = ('mk8_hook_v3dl_open', 'mk8_hook_v3dl_open_native_b', '__wrap_mk8_v3e_layers', 'mk8_v3dl_open')
+# V3-GP-end (runtime/v3_gp_end.c, v3_gp_end.S): the end-of-cup limits of package 431 lifted for 5..8 humans. The award count
+# record 0x5519E4, the voice entry 0x3A8484 and the view-target record 0xD0CD8 are re-pointed from v3_voice_guard.S; seven D[i]
+# reads, eight status-slot addresses and the two calls of the voice playback are new BL records; the tier-loop REPLACEMENTS and
+# their moved word are dropped (the native loop runs to the count, at most 8).
+V3GE_SEATS = (0x551A08, 0x551BA0, 0x552088, 0x552E9C, 0x553158, 0x5534D8, 0x553AA4)
+V3GE_SLOT_WRITERS = (0x551A44, 0x551A70, 0x551A8C, 0x551AA4)
+V3GE_SLOT_READERS = (0x551BE0, 0x552110, 0x552F24, 0x553034)
+V3GE_SITES = (
+    *((site, f'mk8_hook_v3ge_seat_{site:X}') for site in V3GE_SEATS),
+    *((site, f'mk8_hook_v3ge_slot_{site:X}') for site in V3GE_SLOT_WRITERS + V3GE_SLOT_READERS),
+    (0x3A8528, 'mk8_hook_v3ge_voice_d'), (0x3A8538, 'mk8_hook_v3ge_voice_play'))
+V3GE_REPOINTED = {0x5519E4: 'mk8_hook_v3ge_count', 0x3A8484: 'mk8_hook_v3ge_voice', 0xD0CD8: 'mk8_hook_v3ge_view'}
+V3GE_DROPPED = (0x553B0C, 0x553B24, 0x553B28)
+M5A_RESUMES['mk8_hook_v3ge_voice_resume'] = 0x3A8488
+M5A_RESUMES['mk8_hook_v3ge_voice_d_native'] = 0x142574
+M5A_RESUMES['mk8_hook_v3ge_voice_play_native'] = 0xB135C
+V3GE_SPECS = (
+    ('magic', 'u64', 1, 0x00), ('version', 'u32', 1, 0x08), ('last_count', 'u32', 1, 0x0C), ('setups', 'u32', 1, 0x10),
+    ('capped', 'u32', 1, 0x14), ('ext_loads', 'u32', 1, 0x18), ('ext_fallbacks', 'u32', 1, 0x1C),
+    ('shadow_writes', 'u32', 1, 0x20), ('shadow_reads', 'u32', 1, 0x24), ('last_seat', 'u32', 1, 0x28),
+    ('status', 'u32', 8, 0x30), ('voice_entries', 'u32', 1, 0x50), ('voice_skip_count', 'u32', 1, 0x54),
+    ('voice_played', 'u32', 1, 0x58), ('voice_skip_unbuilt', 'u32', 1, 0x5C), ('voice_skip_chain', 'u32', 1, 0x60),
+    ('voice_skip_mismatch', 'u32', 1, 0x64), ('voice_skip_vtable', 'u32', 1, 0x68), ('voice_last_type', 'u32', 1, 0x6C),
+    ('voice_last_idx', 'u32', 1, 0x70), ('voice_last_count', 'u32', 1, 0x74), ('view_fb_bad', 'u32', 1, 0x78),
+    ('view_fb_count', 'u32', 1, 0x7C), ('view_last_k', 'u32', 1, 0x80), ('view_last_type', 'u32', 1, 0x84),
+    ('view_kd_count', 'u32', 1, 0x88))
+V3GE_SIZE = 0x90
+V3GE_ENTRIES = (*(symbol for _site, symbol, *_ in V3GE_SITES), *V3GE_REPOINTED.values(), 'mk8_hook_v3ge_voice_resume',
+                'mk8_hook_v3ge_voice_d_native', 'mk8_hook_v3ge_voice_play_native', 'mk8_v3ge_voice_d')
 # V3-models (runtime/v3_models.c, v3_models_hooks.S): the model holder constructor's view-count store.
 V3M_SITE = (0x69EE64, 'mk8_hook_v3m_holder', W(0x69EE64), I(0x69EE64) + '; the model holder view count (0x69ED94)')
 V3M_SPECS = (
@@ -1210,6 +1272,14 @@ def main():
     run(CLANG, *common, '-c', ROOT / 'v3_pause_guide.S', '-o', OUT / 'v3_pause_guide_hooks.o')
     # End-of-GP voice guard (5..8 humans); appended for stable text entries.
     run(CLANG, *common, '-c', ROOT / 'v3_voice_guard.S', '-o', OUT / 'v3_voice_guard_hooks.o')
+    # V3-pause-owner (P5..P8 pause and drive the menu); appended for stable text, data and BSS entries.
+    run(CLANG, *common, '-c', ROOT / 'v3_pause_owner.S', '-o', OUT / 'v3_pause_owner_hooks.o')
+    run(CLANG, *common, '-mgeneral-regs-only', '-c', ROOT / 'v3_pause_owner.c', '-o', OUT / 'v3_pause_owner.o')
+    # V3-GP-end (award grade, replay voice and Award camera at 5..8 humans); appended for stable text, data and BSS entries.
+    run(CLANG, *common, '-c', ROOT / 'v3_gp_end.S', '-o', OUT / 'v3_gp_end_hooks.o')
+    run(CLANG, *common, '-mgeneral-regs-only', '-c', ROOT / 'v3_gp_end.c', '-o', OUT / 'v3_gp_end.o')
+    run(CLANG, *common, '-c', ROOT / 'v3_dialog_layer.S', '-o', OUT / 'v3_dialog_layer_hooks.o')
+    run(CLANG, *common, '-mgeneral-regs-only', '-c', ROOT / 'v3_dialog_layer.c', '-o', OUT / 'v3_dialog_layer.o')
     elf = OUT / 'guest.elf'
     # --wrap: the calls of mk8_autoready_bound (the C6 ready hook, hooks.S) resolve to __wrap_mk8_autoready_bound = S2's
     # mk8_s2_ready_bound, which calls the original as __real_mk8_autoready_bound. No earlier source, stub or record changes.
@@ -1225,6 +1295,7 @@ def main():
     run(LD, '-m', 'aarch64elf', '-static', '--no-undefined', '--wrap=mk8_autoready_bound', '--wrap=mk8_c12_frame',
         '--wrap=mk8_cs2_pick', '--wrap=mk8_cs2_count', '--wrap=mk8_s2_guard', '--wrap=mk8_c7s1_tick',
         '--wrap=mk8_c7s1_poll_high', '--wrap=mk8_s2_desc', '--wrap=mk8_c12_geometry', '--wrap=mk8_v3_stand_place', '--wrap=mk8_v3f_camera', '--wrap=mk8_c12_owner_count',
+        '--wrap=mk8_v3h_gate', '--wrap=mk8_v3e_layers',
         *(f'--wrap={helper}' for helper in V3B_WRAPPED),
         '-T', ROOT / 'module.ld',
         OUT / 'start.o', OUT / 'guest.o', OUT / 'hooks.o',
@@ -1257,6 +1328,9 @@ def main():
         OUT / 'v3_ui_order_hooks.o', OUT / 'v3_ui_order.o',
         OUT / 'v3_pause_page_hooks.o', OUT / 'v3_pause_page.o', OUT / 'v3_pause_guide_hooks.o',
         OUT / 'v3_voice_guard_hooks.o',
+        OUT / 'v3_pause_owner_hooks.o', OUT / 'v3_pause_owner.o',
+        OUT / 'v3_gp_end_hooks.o', OUT / 'v3_gp_end.o',
+        OUT / 'v3_dialog_layer_hooks.o', OUT / 'v3_dialog_layer.o',
         '-o', elf)
     assert not subprocess.check_output([str(NM), '-u', str(elf)], text=True).strip()
     relocations = subprocess.check_output([str(READOBJ), '--relocations', str(elf)], text=True)
@@ -2049,11 +2123,66 @@ def main():
     assert words[:4] == (0xA9BF7BFD, 0x910003FD, 0xBD41F000, 0xAA0103E0)   # ldr s0, [x0, #0x1f0]; mov x0, x1
     assert decode_call(words[4], start + 16) == to_module(0x4435F0)
     assert words[5:] == (0xA8C17BFD, 0xD65F03C0)
-    # V3-hotkey: the gate stub keeps a frame around its one call and passes the Hotkey (x19) as the third argument.
+    # V3-hotkey: the gate stub keeps a frame around its one call and passes the Hotkey (x19) as the third argument. The link
+    # wraps its helper: the call reaches V3-pause-owner's __wrap_mk8_v3h_gate, which ends with the helper itself.
     gate_words = struct.unpack_from('<6I', image, sym['mk8_hook_v3h_gate'])
     assert gate_words[:3] == (0xA9BF7BFD, 0x910003FD, 0xAA1303E2)
-    assert decode_call(gate_words[3], sym['mk8_hook_v3h_gate'] + 12) == sym['mk8_v3h_gate']
+    assert decode_call(gate_words[3], sym['mk8_hook_v3h_gate'] + 12) == sym['__wrap_mk8_v3h_gate']
+    # V3-pause-owner: the owner stub replays its word first; the desc stubs fall through to S2's stubs; the poll stub's
+    # placeholder is the native getter; the block layout matches V3PO_SPECS.
+    assert struct.unpack_from('<I', image, sym['mk8_hook_v3po_owner'])[0] == W(0x53E06C)
+    for stub, s2 in (('mk8_hook_v3po_desc_hk', 'mk8_hook_s2_desc_hk'), ('mk8_hook_v3po_desc_btn', 'mk8_hook_s2_desc_btn')):
+        end = min(v for v in sym.values() if v > sym[stub])
+        words = struct.unpack_from(f'<{(end - sym[stub]) // 4}I', image, sym[stub])
+        branches = [decode_branch(w, sym[stub] + 4 * i) for i, w in enumerate(words) if w >> 26 == 0x05]
+        assert branches == [sym[s2]], (stub, branches)
+        assert [decode_call(w, sym[stub] + 4 * i) for i, w in enumerate(words) if w >> 26 == 0x25] == [sym['mk8_v3po_desc']]
+    assert sym['mk8_v3po'] >= sym['__bss_start'] and sym['mk8_v3po_off'] >= sym['__bss_start']   # BSS: no data symbol moves
+    assert all(sym[name] > sym['mk8_hook_v3_view_target'] for name in V3PO_ENTRIES)
+    # The dialog B stub: one call (its helper) and one B (the placeholder, the native getter); the replaced word is that call.
+    end = min(v for v in sym.values() if v > sym['mk8_hook_v3po_dlgb_native_b'])
+    words = struct.unpack_from(f'<{(end - sym["mk8_hook_v3po_dlgb"]) // 4}I', image, sym['mk8_hook_v3po_dlgb'])
+    assert [decode_call(w, sym['mk8_hook_v3po_dlgb'] + 4 * i) for i, w in enumerate(words) if w >> 26 == 0x25] == [
+        sym['mk8_v3po_dlgb']]
+    assert [decode_branch(w, sym['mk8_hook_v3po_dlgb'] + 4 * i) for i, w in enumerate(words) if w >> 26 == 0x05] == [
+        to_module(0x8CF66C)]
+    assert decode_call(W(0x49DE38), 0x49DE38) == 0x8CF66C
     assert gate_words[4:] == (0xA8C17BFD, 0xD65F03C0)
+    # V3-GP-end: every seat and slot stub replays its own site's word exactly once (the native path); the count, view and
+    # voice-entry stubs replay theirs; the voice placeholders resolve to the native callees; the new text follows V3-pause-
+    # owner's and the block is in BSS after every other symbol.
+    for site, stub in V3GE_SITES[:-2]:
+        end = min(v for v in sym.values() if v > sym[stub])
+        words = struct.unpack_from(f'<{(end - sym[stub]) // 4}I', image, sym[stub])
+        assert words.count(W(site)) == 1, (stub, hex(site))
+        assert not [w for w in words if w >> 26 in (0x05, 0x25)], stub   # no call and no B: only conditional branches and ret
+    assert struct.unpack_from('<I', image, sym['mk8_hook_v3ge_count'])[0] == W(0x5519E4)
+    assert struct.unpack_from('<I', image, sym['mk8_hook_v3ge_view'])[0] == W(0xD0CD8)
+    assert struct.unpack_from('<I', image, sym['mk8_hook_v3ge_voice_resume'] - 4)[0] == W(0x3A8484)
+    for name, target in (('mk8_hook_v3ge_voice_resume', 0x3A8488), ('mk8_hook_v3ge_voice_d_native', 0x142574),
+                         ('mk8_hook_v3ge_voice_play_native', 0xB135C)):
+        assert decode_branch(struct.unpack_from('<I', image, sym[name])[0], sym[name]) == to_module(target), name
+    for site, callee in ((0x3A8528, 0x142574), (0x3A8538, 0xB135C)):
+        assert decode_call(W(site), site) == callee, hex(site)   # the replaced words are these calls
+    assert sym['mk8_v3ge'] >= sym['__bss_start'] and sym['mk8_v3ge_off'] >= sym['__bss_start']
+    assert sym['mk8_v3ge'] > sym['mk8_v3po'] and sym['mk8_v3ge_off'] > sym['mk8_v3po']
+    assert all(sym[name] > max(sym[n] for n in V3PO_ENTRIES) for name in V3GE_ENTRIES)
+    # V3-dialog-layer: the open stub calls its helper with x19 and ends in the placeholder resolved to the native getter (the
+    # replaced word is that getter's call); the RLM init stub's helper call reaches the wrap, which calls V3-view78's helper;
+    # the new text follows V3-GP-end's and the block is in BSS after every other symbol.
+    dl_words = struct.unpack_from('<6I', image, sym['mk8_hook_v3dl_open'])
+    assert dl_words[0:3] == (0xA9BF7BFD, 0x910003FD, 0xAA1303E0) and dl_words[4] == 0xA8C17BFD
+    assert decode_call(dl_words[3], sym['mk8_hook_v3dl_open'] + 12) == sym['mk8_v3dl_open']
+    assert sym['mk8_hook_v3dl_open_native_b'] == sym['mk8_hook_v3dl_open'] + 20
+    assert decode_branch(dl_words[5], sym['mk8_hook_v3dl_open_native_b']) == to_module(0x8CF5B0)
+    assert decode_call(W(0x49D418), 0x49D418) == 0x8CF5B0
+    start = sym['__wrap_mk8_v3e_layers']
+    end = min(v for v in sym.values() if v > start)
+    words = struct.unpack_from(f'<{(end - start) // 4}I', image, start)
+    assert sym['mk8_v3e_layers'] in [decode_call(w, start + 4 * i) for i, w in enumerate(words) if w >> 26 == 0x25]
+    assert all(sym[name] > max(sym[n] for n in V3GE_ENTRIES) for name in V3DL_ENTRIES)
+    assert sym['mk8_v3dl'] >= sym['__bss_start'] and sym['mk8_v3dl_off'] >= sym['__bss_start']
+    assert min(sym['mk8_v3dl'], sym['mk8_v3dl_off']) > max(sym['mk8_v3ge'], sym['mk8_v3ge_off'])
     # V3-models: the holder stub saves the caller-saved registers, passes w20 and stores the result as the holder's view byte.
     holder_words = struct.unpack_from('<22I', image, sym['mk8_hook_v3m_holder'])
     assert holder_words[9] == 0x2A1403E0 and holder_words[11] == 0x39026A60 and holder_words[21] == 0xD65F03C0
@@ -2067,7 +2196,7 @@ def main():
     # V3-view78: the layer stub makes the displaced store first, then calls its helper with x20, x19, x21 and x26.
     v3e_words = struct.unpack_from('<19I', image, sym['mk8_hook_v3e_layers'])
     assert v3e_words[0] == W(0x3CBA4C) and v3e_words[13:17] == (0xAA1403E0, 0xAA1303E1, 0xAA1503E2, 0xAA1A03E3)
-    assert decode_call(v3e_words[17], sym['mk8_hook_v3e_layers'] + 68) == sym['mk8_v3e_layers']
+    assert decode_call(v3e_words[17], sym['mk8_hook_v3e_layers'] + 68) == sym['__wrap_mk8_v3e_layers']   # V3-dialog-layer wraps it
     assert [i for i, w in enumerate(v3e_words) if w >> 26 == 0x25] == [17]
     parts_words = struct.unpack_from('<8I', image, sym['mk8_hook_v3_guest_parts'])
     assert parts_words[:3] == (0xA9BE7BFD, 0x910003FD, 0xF9000BE2) and sym['mk8_hook_v3_guest_parts_call'] == sym['mk8_hook_v3_guest_parts'] + 12
@@ -2350,6 +2479,10 @@ def main():
             'mk8_hook_v3_pause_page', 'mk8_v3_pause_page', 'mk8_v3w_humans',
             'mk8_hook_v3pg_count', 'mk8_hook_v3pg_name', 'mk8_hook_v3pg_loop', 'mk8_hook_v3pg_frame', 'mk8_hook_v3pg_mask', 'mk8_hook_v3pg_bits',
             'mk8_hook_v3_voice_skip', 'mk8_hook_v3_award_count', 'mk8_hook_v3_item_owner', 'mk8_hook_v3_view_target',
+            'mk8_hook_v3po_owner', 'mk8_hook_v3po_poll', 'mk8_hook_v3po_poll_native_b', 'mk8_hook_v3po_desc_hk',
+            'mk8_hook_v3po_desc_btn', '__wrap_mk8_v3h_gate', 'mk8_v3po_desc', 'mk8_v3po_poll',
+            'mk8_hook_v3po_dlgb', 'mk8_hook_v3po_dlgb_native_b', 'mk8_v3po_dlgb',
+            *V3GE_ENTRIES, *V3DL_ENTRIES,
             'mk8_hook_v3w_register', 'mk8_hook_v3w_cell', 'mk8_hook_v3w_player', 'mk8_hook_v3w_scale', 'mk8_hook_v3w_pause', 'mk8_v3w_register', 'mk8_v3w_player', 'mk8_v3w_scale', 'mk8_v3w_close', 'mk8_v3w_pause',
             'mk8_hook_v3w_records', 'mk8_hook_v3w_select', 'mk8_v3w_records', 'mk8_hook_v3w_padcolour', 'mk8_hook_v3w_hudcolour', 'mk8_hook_v3w_start', 'mk8_hook_v3w_update', 'mk8_v3w_start', 'mk8_v3w_update',
             'mk8_v3q_tab98', 'mk8_v3q_taba0', 'mk8_v3q_taba8',
@@ -2389,7 +2522,8 @@ def main():
             'mk8_v3p', 'mk8_v3_dummy_record', 'mk8_v3r', 'mk8_v3s', 'mk8_v3v', 'mk8_v3_preview_off', 'mk8_v3l', 'mk8_v3l_off', 'mk8_v3n', 'mk8_v3_names_off', 'mk8_v3b', 'mk8_v3_buffers_off', 'mk8_v3c', 'mk8_v3c_off', 'mk8_v3k', 'mk8_v3k_off',
             'mk8_v3k_colour', 'mk8_v3h', 'mk8_v3h_off', 'mk8_v3a', 'mk8_v3a_off', 'mk8_v3m', 'mk8_v3m_off', 'mk8_v3f',
             'mk8_v3f_cam_off', 'mk8_v3t', 'mk8_v3t_off', 'mk8_v3t_views_off', 'mk8_v3g', 'mk8_v3g_off', 'mk8_v3g_race_cam_off',
-            'mk8_v3e', 'mk8_v3e_off', 'mk8_v3u', 'mk8_v3u_off', 'mk8_v3w', 'mk8_v3w_off', 'mk8_v3q', 'mk8_v3z', 'mk8_v3z_off', 'mk8_v3x_side', 'mk8_v3c_side', 'mk8_v3pg')},
+            'mk8_v3e', 'mk8_v3e_off', 'mk8_v3u', 'mk8_v3u_off', 'mk8_v3w', 'mk8_v3w_off', 'mk8_v3q', 'mk8_v3z', 'mk8_v3z_off', 'mk8_v3x_side', 'mk8_v3c_side', 'mk8_v3pg',
+            'mk8_v3po', 'mk8_v3po_off', 'mk8_v3ge', 'mk8_v3ge_off', 'mk8_v3dl', 'mk8_v3dl_off')},
         # Live-identity contract for the row-hook entry: the host asserts the
         # patched main hook branch derives this exact module base and that the
         # emitted entry words and resume branch match, so an unlisted module
@@ -3736,6 +3870,61 @@ def main():
         'input': 'mk8_s2d_gate (0x8C4660) runs Hotkey::Update for p 5..n-1 on guide panes; __wrap_mk8_s2_desc gives them pad p+1',
         'telemetry': 'mk8_v3pg[16], see runtime/v3_pause_page.c',
         'measured': 'claude-pauseguide-20261116: 4p native 4 panels; 5p/6p 3x2 and 8p 4x2 panels; P5..P8 Y/L/R toggle only their own panel',
+    }
+    manifest['v3po'] = {
+        'version': 1,
+        'counters': {'symbol': 'mk8_v3po', 'offset': sym['mk8_v3po'], 'size': V3PO_SIZE, 'magic': 0x4D4B385633504F31,
+                     'fields': {name: {'offset': off, 'type': kind, 'count': count}
+                                for name, kind, count, off in V3PO_SPECS}},
+        'switches': {'mk8_v3po_off': '1 = P5..P8 never pause (Stage 1 A/B idle), the owner hook records none, no reroute',
+                     'mk8_v3w_off': '1 = the same (shared with V3-hudp and the pause guide)'},
+        'sites': [{'main_offset': f'0x{site:x}', 'call': 'bl', 'symbol': symbol} for site, symbol, *_ in V3PO_SITES],
+        'repointed': {f'0x{site:x}': symbol for site, symbol in V3PO_REPOINTED.items()},
+        'wraps': {'mk8_v3h_gate': '__wrap_mk8_v3h_gate'},
+        'stage1': 'race page (vptr 0x1287160 / 0x1287a48) Hotkey +0x2B8: Update for p 5..n-1 and pad p+1 for p 4..n-1; '
+                  'pause open owner 4..7 -> proxy slot owner & 3, real owner recorded',
+        'stage2': 'proxy active, p == slot: the cursor poll of the recorded page, its Hotkey +0x4E8 and Hotkeys/Buttons of its '
+                  'menu children ([pp+0x1F0]) read the real owner\'s pad; guide panes untouched',
+        'dialog': 'proxy active, p == slot, the page 7 dialog (vptr 0x12723e0) with [dlg+0x1E4] == slot, [dlg+0x1D0] == '
+                  '[pp+0xE8], [dlg+0x1E0] == [pp+0x3D0]: its cursor poll, its window buttons [dlg+0x15D0]/[dlg+0x15D8] '
+                  '(pane = button + 0x30) and its B cancel read (0x49de38) read the real owner\'s pad',
+        'clear': 'an open with owner 0..3, a switch, a changed page vptr (stale), [race+0x3F3] <= 0 on the race Hotkey pass, '
+                 'or at any Stage 2 match the race page no longer of its class or no longer paused (gone)',
+        'guard': 'n = 5..8 kind-0 humans (mk8_v3w_humans) for every reroute; inert at 1..4',
+        'native_calls': {'scene_gate': '0x8cab48', 'hotkey_update': '0x8c4688', 'getter': '0x8cf66c'},
+    }
+    manifest['v3ge'] = {
+        'version': 1,
+        'counters': {'symbol': 'mk8_v3ge', 'offset': sym['mk8_v3ge'], 'size': V3GE_SIZE, 'magic': 0x4D4B385633474531,
+                     'fields': {name: {'offset': off, 'type': kind, 'count': count}
+                                for name, kind, count, off in V3GE_SPECS}},
+        'switches': {'mk8_v3ge_off': '1 = package 431 behaviour: award count capped at 4, replay voice skipped for 5..8 humans, '
+                                     'view target without the slot-count bound'},
+        'sites': [{'main_offset': f'0x{site:x}', 'call': 'bl', 'symbol': symbol} for site, symbol in V3GE_SITES],
+        'repointed': {f'0x{site:x}': symbol for site, symbol in V3GE_REPOINTED.items()},
+        'dropped': [f'0x{site:x}' for site in V3GE_DROPPED],
+        'award': 'count cap 8; D[i] for i 4..11 = A[i] at mgr+0x1CC (negative or i >= 12: D[0]); status slots 4..7 in '
+                 'mk8_v3ge.status; inert while the human count is at most 4',
+        'voice': '5..8 humans (mk8_v3pg[0]): frame event count <= [rec+0x278]; event played only if Race or idx < [KD+0xC0], '
+                 'slot/D chain sane, [D+0x258] == slot and the slot vt+0x50 in main text',
+        'view': 'null slot or vt+0x150 outside main text: slot 0 (any count); 5..8 humans: idx >= [KD+0xC0]: slot 0',
+        'native_calls': {'current_sequence': '0x7f7ac0', 'sound_object': '0x142574', 'voice_play': '0xb135c'},
+    }
+    manifest['v3dl'] = {
+        'version': 1,
+        'counters': {'symbol': 'mk8_v3dl', 'offset': sym['mk8_v3dl'], 'size': V3DL_SIZE, 'magic': 0x4D4B385633444C31,
+                     'fields': {name: {'offset': off, 'type': kind, 'count': count}
+                                for name, kind, count, off in V3DL_SPECS}},
+        'switches': {'mk8_v3dl_off': '1 = every dialog open puts the dialog back on layer 12 (layer 18 is still built)'},
+        'sites': [{'main_offset': f'0x{V3DL_SITE[0]:x}', 'call': 'bl', 'symbol': V3DL_SITE[1]}],
+        'wraps': {'mk8_v3e_layers': '__wrap_mk8_v3e_layers'},
+        'layer': {'id': 18, 'name': '2D Sub5', 'built_as': 'layer 16 (V3-view78 create_2d): 2D Front camera/projection, '
+                  'active and visible', 'draw_order': 'after 14, 15 (views 7, 8), 16 (mod pages) and 17 (2D Overlay)'},
+        'rule': 'dialog page (vptr 0x12723e0) open: requester [dlg+0x1D0] looked up; layer 18 if its [rp+0xDC] is 13..0xFE, '
+                'layer 18 is live and the switch clear, else 12; the setter runs only when [dlg+0xDC] differs',
+        'native_calls': {'getter': '0x8cf5b0', 'page_lookup': '0x8cf600', 'set_layer': '0x7360a8', 'alloc': '0x60b234',
+                         'layer2d_ctor': '0x3c84c4', 'register': '0x678120', 'draw_pass': '0x3c88c4',
+                         'set_active': '0x6757d0', 'set_visible': '0x675834'},
     }
     manifest['v3w'] = {
         'version': 1,

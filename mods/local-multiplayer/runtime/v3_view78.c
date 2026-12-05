@@ -363,6 +363,10 @@ EXPORT void mk8_v3e_frame(uintptr_t rlm, uintptr_t g) {
         skip(b, FS_LAYER);
         return;
     }
+    if (!(*(const volatile uint16_t *)(d5 + 0x78) & 1u)) {   /* native views hidden (quit teardown, see c12_view5.c): hide ours too */
+        skip(b, FS_RLM);
+        return;
+    }
     b->last_skip = 0;
     view(b, main, rlm, r, ok(g) ? ptr_at(g, 0x298) : 0, d5, 0, 0);
     if (n == 8 || !mk8_v3g_race_cam_off) {

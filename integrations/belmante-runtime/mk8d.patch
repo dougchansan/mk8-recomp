@@ -2242,7 +2242,7 @@
      auto it = g_vm.lower_bound(addr);
 --- /dev/null
 +++ b/runtime/src/mk8_focus_policy.cpp
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,132 @@
 +#include "native_perf.h"
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "mk8_focus_policy.h"
@@ -2309,13 +2309,39 @@
 + }if(signal){signal();continue;}if(!park)return;Sleep(5);}
 +}
 +
++// Probing the owned window costs a GetWindowThreadProcessId and two visibility
++// reads: about 20 ns per call on some Windows 11 hosts but over 1 us on Windows 10
++// (issue 7). The gate runs on every indirect dispatch and SVC, about 126 million
++// times in MK8D's startup, so a thread whose last probe admitted it reuses that
++// result for up to probe_interval_us while the policy revision is unchanged. A
++// policy write, a rebind or a visibility change seen by mk8_observe_display bumps
++// the revision and forces every thread to probe again on its next call; a window
++// that is hidden, minimized or closed without one is seen within one interval
++// and at most probe_stride further gate calls on that thread.
++constexpr uint32_t probe_stride=64;         // gate calls between clock reads
++constexpr uint64_t probe_interval_us=1000;  // longest reuse of an admitting probe
++uint64_t probe_now_us(){
++ static const uint64_t ticks_per_us=[]{LARGE_INTEGER f;QueryPerformanceFrequency(&f);return std::max<uint64_t>(1,uint64_t(f.QuadPart)/1000000);}();
++ LARGE_INTEGER t;QueryPerformanceCounter(&t);return uint64_t(t.QuadPart)/ticks_per_us;
++}
++
 +void focus_gate_impl() {
 + if(!enabled.load(std::memory_order_acquire))return;
-+ // Cache policy values only. Never cache ownership or visibility results.
++ // Cache policy values, and a passing ownership/visibility probe for at most one
++ // probe interval. Rejections are never cached.
 + static thread_local GateView view;
 + static thread_local uint64_t captured=~uint64_t(0);
++ static thread_local uint64_t admitted_at=0;
++ static thread_local uint32_t since_clock=0;
++ static thread_local bool admitted=false;
 + const auto revision=policy_revision.load(std::memory_order_acquire);
 + if(!(revision&1)){
++  if(admitted&&revision==captured){
++   if(++since_clock<probe_stride)return;
++   since_clock=0;
++   if(probe_now_us()-admitted_at<probe_interval_us)return;
++  }
++  admitted=false;
 +  if(revision!=captured){
 +   std::shared_lock guard(lock);
 +   view={display,generation,background,suspend,out_of_focus,logical_focus};
@@ -2326,8 +2352,11 @@
 +  // Every rejected or stale view is revalidated against current policy under
 +  // the exclusive lock. A stable closed owner still fails on that path.
 +  if(owned&&policy_revision.load(std::memory_order_acquire)==captured&&
-+     next==view.focus&&(view.background||view.focus==1||(!view.suspend&&!view.out_of_focus)))return;
++     next==view.focus&&(view.background||view.focus==1||(!view.suspend&&!view.out_of_focus))){
++   admitted=true;since_clock=0;admitted_at=probe_now_us();return;
++  }
 + }
++ admitted=false;
 + park_focus_gate();
 +}
 +
@@ -17659,7 +17688,7 @@
 +}
 --- /dev/null
 +++ b/tests/focus_policy_test.cpp
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,141 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "mk8_focus_policy.h"
 +#include "platform.h"
@@ -17769,11 +17798,35 @@
 +  check(all_bound);check(rebound_calls.load()>=100&&rebound_failures.load()==0);
 +  check(c.validate_reply());check(GetForegroundWindow()!=window);
 + }
++ // An admitted thread reuses its probe for a bounded interval only: hiding the
++ // window without any policy write must still park a spinning reader promptly,
++ // and showing it again must release the reader.
++ {
++  nx::mk8_focus_notification([]{});uint8_t park_flags[4]={0,0,1,0};nx::IpcCtx park_policy;park_policy.cmd=13;park_policy.in=park_flags;park_policy.in_size=4;
++  ShowWindow(window,SW_SHOWNOACTIVATE);check(nx::mk8_prepare_focus(park_policy)==0);park_policy.commit_reply();
++  std::atomic<bool> reading=true;std::atomic<uint64_t> passes=0;
++  std::thread reader([&]{while(reading.load(std::memory_order_acquire)){nx::mk8_focus_gate();++passes;}});
++  while(passes.load()<100000)std::this_thread::yield();
++  ShowWindow(window,SW_HIDE);const auto hidden_at=std::chrono::steady_clock::now();
++  uint64_t last=passes.load();bool parked_soon=false;
++  do{Sleep(20);const auto now=passes.load();if(now==last){parked_soon=true;break;}last=now;}while(std::chrono::steady_clock::now()-hidden_at<std::chrono::milliseconds(500));
++  ShowWindow(window,SW_SHOWNOACTIVATE);const auto resume_from=passes.load();const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(2);
++  while(passes.load()==resume_from&&std::chrono::steady_clock::now()<deadline)Sleep(1);
++  const bool resumed_after=passes.load()>resume_from;
++  reading.store(false,std::memory_order_release);reader.join();
++  check(parked_soon);check(resumed_after);check(GetForegroundWindow()!=window);
++  // Restore the background policy the remaining hidden-window rebinding checks use.
++  uint8_t background_again[4]={0,1,1,0};nx::IpcCtx restore_background;restore_background.cmd=13;restore_background.in=background_again;restore_background.in_size=4;
++  check(nx::mk8_prepare_focus(restore_background)==0);restore_background.commit_reply();
++ }
 + // Rebinding must invalidate readers' old HWND, even when the old owner is destroyed.
 + auto rebound=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW,cls.lpszClassName,L"rebound focus fixture",WS_POPUP,16,16,16,16,nullptr,nullptr,cls.hInstance,nullptr);
 + check(rebound!=nullptr);nx::mk8_bind_display(rebound,1);DestroyWindow(window);window=rebound;
 + nx::mk8_focus_gate();check(c.validate_reply());check(GetForegroundWindow()!=window);
-+ DestroyWindow(window);check(!c.validate_reply());bool rejected=false;try{nx::mk8_focus_gate();}catch(const std::exception&){rejected=true;}check(rejected);
++ // A closed owner is rejected within one probe interval of the last passing probe.
++ DestroyWindow(window);check(!c.validate_reply());bool rejected=false;const auto closed_at=std::chrono::steady_clock::now();
++ do{try{nx::mk8_focus_gate();}catch(const std::exception&){rejected=true;}}while(!rejected&&std::chrono::steady_clock::now()-closed_at<std::chrono::milliseconds(100));
++ check(rejected);
 + rejected=false;try{c.commit_reply();}catch(const std::exception&){rejected=true;}check(rejected);
 + std::cout<<"focus_policy checks="<<n<<" PASS\n";return 0;
 +}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

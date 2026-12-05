@@ -73,8 +73,12 @@ available with `NX_CACHED_READBACK=0`. Authored GPU-written full-HD pixel tests,
 native captures and the full component/GPU/counter controls pass. Upload and native
 TextureReadTexels allocation/lifetime remain unchanged.
 
-R221 permits concurrent stable focus checks while preserving per-call ownership,
-visibility and exclusive state transitions. R222 shares positive texture identity
+R221 permits concurrent stable focus checks while preserving exclusive state
+transitions. The focus gate now reuses a passing ownership/visibility probe for
+at most 1 ms per thread while the policy is unchanged (issue 7: the per-call
+`GetWindowThreadProcessId` cost over 1 µs on Windows 10 and dominated startup).
+Policy writes, rebinds and observed visibility changes still force a new probe;
+a hidden, minimized or closed window is seen within that interval. R222 shares positive texture identity
 entries across copied descriptors, with full field/type/generation revalidation;
 `NX_TEXTURE_IDENTITY_SHARED_CACHE=0` selects the original cache control. Both have
 authored concurrency/lifetime tests and passing full GPU/counter controls. Native

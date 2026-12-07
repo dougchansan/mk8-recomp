@@ -74,7 +74,7 @@ Tested on Windows 11 with a Ryzen 9 9950X3D and a Radeon RX 9070 XT (driver 26.1
 - A Grand Prix race ran through all three laps to the results table: 59.89 FPS over a 298 s racing window, median frame 16.67 ms, worst 37 ms, with no fatal errors.
 
 Known issues:
-- **Integrated GPUs:** on the 9950X3D's built-in Radeon graphics the game hangs about 11 s into boot (`GPU hang (vkQueueSubmit)`). The earlier r366 build hangs at the same point, so this is not new. Use a discrete GPU.
+- **Integrated GPUs (fixed on `main` after 0.1.0):** in the 0.1.0 tag the game hangs about 11 s into boot on the 9950X3D's built-in Radeon graphics (`GPU hang (vkQueueSubmit)`). That driver writes the wrong layers when the game draws into compressed BC3 textures. The recipe on `main` now draws those into an ordinary staging image and copies the blocks in. With it, a Grand Prix race on the integrated GPU reaches the results table at about 20–38 FPS, with memory peaking near 8.6 GB (textures live in system memory there, so the default memory limit on integrated GPUs is 16 GB). The discrete GPU still runs the race at 60 FPS.
 - **Vulkan glue:** the release test reused previously generated `vk_gen.h/.cpp`; the `--vulkan-registry` step that regenerates them from `vk.xml` was not run.
 - **Not tested:** Windows 10, Linux, NVIDIA and Intel GPUs, physical controllers in this build, and courses beyond the Mushroom Cup.
 

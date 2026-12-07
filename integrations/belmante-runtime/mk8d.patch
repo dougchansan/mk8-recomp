@@ -10039,7 +10039,41 @@
  
  using namespace nx::vk;
  
-@@ -150,8 +164,18 @@
+@@ -56,6 +70,10 @@
+ void vertex_read_barrier(VkCommandBuffer cb, const ShaderInfo* vs);  // the open pass is a render pass object (nvn_renderpass.cpp), not dynamic rendering
+ Targets g_pass;           // what the open pass renders to
+ GpuImage* g_pass_images[9];  // their images (8: depth), resolved once per pass for gather_textures
++// BC3 integer block attachments of the open pass drawn into staging images (bc3_block_stage_view), copied into
++// their BC3 level and layer when the pass ends.
++struct BlockStage { GpuImage* img = nullptr; uint32_t level = 0, layer = 0; };
++BlockStage g_block_stage[8];
+ uint32_t g_pass_written = 0;  // targets the open pass's draws wrote: bit c colour c, bit 8 depth
+ uint64_t g_pass_ends[8];  // passes ended, by draw_end_rendering reason
+ uint64_t g_submit_ns = 0;  // when the submit being replayed started
+@@ -126,6 +144,7 @@
+     VkRenderingAttachmentInfo depth{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+     VkExtent2D extent{UINT32_MAX, UINT32_MAX};
+     VkFormat formats[8]{};  // the views' (render pass objects)
++    for (auto& s : g_block_stage) s = {};
+     for (uint32_t k = 0; k < t.color_count; k++) {
+         colors[k].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+         GpuImage* img = t.colors[k] ? image_of(t.colors[k]) : nullptr;
+@@ -136,7 +155,13 @@
+         img->rendered = true;
+         uint32_t level = std::min<uint32_t>(t.views.level[k], img->levels - 1);
+         formats[k] = view_format(*img, t.views.format[k]);
+-        colors[k].imageView = attachment_view(*img, level, t.views.layer[k], formats[k]);
++        if (img->block_texel_views && formats[k] == VK_FORMAT_R32G32B32A32_UINT && bc3_block_staging()) {
++            const uint32_t layer = std::min<uint32_t>(t.views.layer[k], img->layers - 1);
++            colors[k].imageView = bc3_block_stage_view(cb, *img, layer);
++            g_block_stage[k] = {img, level, layer};
++        } else {
++            colors[k].imageView = attachment_view(*img, level, t.views.layer[k], formats[k]);
++        }
+         // NX_TRACE_CUBES=<first frame>: writes into cube images from that frame on. With 400 from the start, the log
+         // ran out at the first 3D scene (frame ~171) and never reached a course load.
+         static const char* trace_cubes = std::getenv("NX_TRACE_CUBES");
+@@ -150,8 +175,18 @@
          colors[k].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
          colors[k].loadOp = fresh >> k & 1 ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
          colors[k].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -10060,7 +10094,17 @@
      }
      GpuImage* dimg = t.depth ? image_of(t.depth) : nullptr;
      g_pass_images[8] = dimg;
-@@ -200,6 +224,7 @@
+@@ -173,6 +208,9 @@
+     if (extent.width == UINT32_MAX) extent = {1, 1};
+     VkRenderingAttachmentInfo stencil = depth;  // same view, its own loadOp
+     uint32_t cleared = clears_apply(t, colors, depth, stencil);  // pending clears of these targets: loadOp CLEAR
++    for (uint32_t k = 0; k < t.color_count; k++)  // a staged BC3 attachment that loads: its blocks first
++        if (g_block_stage[k].img && colors[k].loadOp == VK_ATTACHMENT_LOAD_OP_LOAD)
++            bc3_block_stage_copy(cb, *g_block_stage[k].img, g_block_stage[k].level, g_block_stage[k].layer, true);
+     VkRenderingInfo ri{VK_STRUCTURE_TYPE_RENDERING_INFO};
+     ri.renderArea = {{0, 0}, extent};
+     ri.layerCount = 1;
+@@ -200,6 +238,7 @@
  // DispatchCompute: the bound program's compute stage over (x, y, z) groups, outside render passes, then a barrier
  // so what it wrote is visible to what follows.
  void dispatch(VkCommandBuffer cb, const Cmd& c) {
@@ -10068,7 +10112,7 @@
      static const bool off = std::getenv("NX_NO_COMPUTE") != nullptr;  // debug: skip compute dispatches
      if (off) return;
      const auto* shaders = program_shaders(g_state.program);
-@@ -207,28 +232,40 @@
+@@ -207,28 +246,40 @@
      if (shaders)
          for (const ShaderInfo* s : *shaders)
              if (s->stage == ShaderStage::Compute) cs = s;
@@ -10114,7 +10158,7 @@
      VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
      mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
      mb.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
-@@ -256,7 +293,15 @@
+@@ -256,7 +307,15 @@
  }
  
  bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, const Cmd& c) {
@@ -10130,7 +10174,7 @@
      if (g_state.rasterizer_discard || !g_state.render_enable) return false;  // nothing reaches the targets
      const auto* shaders = program_shaders(g_state.program);
      if (!shaders || shaders->empty()) {
-@@ -311,12 +356,17 @@
+@@ -311,12 +370,17 @@
                      (unsigned long long)r.texture, (void*)img, img ? img->width : 0, img ? img->height : 0,
                      img ? int(img->format) : 0, img ? img->levels : 0, img ? img->layers : 0, img ? int(img->uploaded) : 0,
                      img ? int(img->rendered) : 0);
@@ -10154,7 +10198,7 @@
              }
          }
      }
-@@ -365,8 +415,32 @@
+@@ -365,8 +429,32 @@
          return false;
      }
      check_vertex_ranges(vs, fs, indexed, c, in);  // NX_CHECK_VERTS (nvn_written.cpp)
@@ -10188,7 +10232,7 @@
              GpuImage* img = t.color_count && t.colors[0] ? image_of(t.colors[0]) : nullptr;
              char label[128];
              std::snprintf(label, sizeof label, "%ux%u L%u fs %s", img ? img->width : 0, img ? img->height : 0,
-@@ -381,6 +455,7 @@
+@@ -381,6 +469,7 @@
      std::memset(&key, 0, sizeof key);  // the key is compared byte for byte
      key.vs = vs, key.fs = fs;
      key.topology = mode;
@@ -10196,7 +10240,7 @@
      key.attrib_count = uint32_t(std::min<size_t>(g_state.attribs.size(), 16));
      std::copy_n(g_state.attribs.begin(), key.attrib_count, key.attribs);
      key.stream_count = uint32_t(std::min<size_t>(g_state.streams.size(), 16));
-@@ -502,13 +577,27 @@
+@@ -502,13 +591,27 @@
              p_vkCmdBindIndexBuffer(cb, in.index.buffer, in.index.offset, in.index_type);
              g_bound.has_index = true, g_bound.index = in.index, g_bound.index_type = in.index_type, g_state_set++;
          }
@@ -10228,7 +10272,7 @@
      }
      g_stats.done++;
      g_pass_written |= ((1u << t.color_count) - 1) | (g_state.depth.depth_write || g_state.depth.stencil_test ? 1u << 8 : 0);
-@@ -519,7 +608,11 @@
+@@ -519,7 +622,11 @@
                                            ? std::strtoull(snap_fs.c_str() + snap_fs.find('@') + 1, nullptr, 10) : 0;
      static int snap_count = 0;
      static const int snap_max = std::getenv("NX_SNAP_FS_MAX") ? std::atoi(std::getenv("NX_SNAP_FS_MAX")) : 8;
@@ -10241,7 +10285,7 @@
                        ((fs && snap_fs.find(fs->hash) != std::string::npos) ||
                         snap_fs.find(vs->hash) != std::string::npos) &&
                        ++snap_count;  // the vertex shader's hash matches too
-@@ -604,6 +697,7 @@
+@@ -604,6 +711,7 @@
  
  void pass_end_only(VkCommandBuffer cb, int reason) {
      if (!g_rendering) return;
@@ -10249,6 +10293,15 @@
      g_pass_ends[reason & 7]++, trace_pass("end: reason", g_pass, uint32_t(reason), 0);
      if (g_render_pass)
          p_vkCmdEndRenderPass(cb);
+@@ -632,6 +740,8 @@
+         p_vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT, dst, 0, 1, &mb, 0, nullptr, 0, nullptr);
+         g_vertex_pending |= narrow_pass_barrier();
+     }
++    for (auto& s : g_block_stage)  // staged BC3 attachments into their blocks
++        if (s.img) bc3_block_stage_copy(cb, *s.img, s.level, s.layer, false), s = {};
+     g_pass_serial++;
+     for (uint32_t k = 0; k < 9; k++)  // this pass's targets only (the other slots may name freed images)
+         if ((k < g_pass.color_count || (k == 8 && g_pass.depth)) && g_pass_images[k])
 --- a/runtime/src/nvn/nvn_draw_state.cpp
 +++ b/runtime/src/nvn/nvn_draw_state.cpp
 @@ -6,12 +6,15 @@
@@ -10722,7 +10775,15 @@
      if (uint64_t waits = g_game_waits.exchange(0))
          log("nvn/vk: the game's waits (syncs, finish, pool invalidate/finalize): %llu blocked, %.2f ms per frame",
              (unsigned long long)waits, double(g_game_wait_ns.exchange(0)) / 1e6 / double(frames));
-@@ -665,6 +693,16 @@
+@@ -612,6 +640,7 @@
+         if (!img || !img->image) continue;
+         if (img.use_count() > 1) continue;  // another live texture shares it (image_of): freed with the last one
+         forget_image_views(*img);
++        bc3_block_stage_destroy(*img);
+         if (img->view) p_vkDestroyImageView(vk_device(), img->view, nullptr);
+         p_vkDestroyImage(vk_device(), img->image, nullptr);
+         if (img->memory) p_vkFreeMemory(vk_device(), img->memory, nullptr);
+@@ -665,6 +694,16 @@
      return {buffer, 0, static_cast<uint8_t*>(p)};
  }
  
@@ -12302,7 +12363,7 @@
      level = std::min(level, img.levels - 1);
      // A 3D image's slice is a layer of its 2D-array-compatible views, counted at this level.
      layer = std::min(layer, img.view_type == VK_IMAGE_VIEW_TYPE_3D ? std::max(1u, img.depth >> level) - 1 : img.layers - 1);
-@@ -568,15 +698,39 @@
+@@ -568,15 +698,139 @@
          ci.viewType = VK_IMAGE_VIEW_TYPE_2D;
          ci.format = format;
          ci.subresourceRange = {img.aspect, level, 1, layer, 1};
@@ -12316,6 +12377,106 @@
      }
      return v;
  }
++
++// Rendering through a block-texel-compatible view of a BC3 image is valid Vulkan, but AMD's driver for RDNA2
++// integrated graphics (2.0.353) addresses every layer above 0 wrongly: those writes miss the image, and in the game
++// they faulted the GPU about 11 s into boot (VK_EXT_device_fault: an invalid write past a 134 KB allocation).
++// Drawing into an ordinary RGBA32UI image and copying its texels into the BC3 blocks (a size-compatible copy)
++// avoids those views for writing on every GPU.
++bool bc3_block_staging() {
++    static const bool direct = [] {
++        const char* e = std::getenv("NX_BC3_DIRECT");
++        return e && e[0] == '1';
++    }();
++    return !direct;
++}
++
++VkImageView bc3_block_stage_view(VkCommandBuffer cb, GpuImage& img, uint32_t layer) {
++    if (!img.block_stage) {
++        VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
++        ci.imageType = VK_IMAGE_TYPE_2D;
++        ci.format = VK_FORMAT_R32G32B32A32_UINT;
++        ci.extent = {native_bc3_block_extent(img.width), native_bc3_block_extent(img.height), 1};
++        ci.mipLevels = 1;  // every level is drawn at its top-left corner and copied out at once
++        ci.arrayLayers = img.layers;
++        ci.samples = VK_SAMPLE_COUNT_1_BIT;
++        ci.tiling = VK_IMAGE_TILING_OPTIMAL;
++        ci.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
++        ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
++        if (p_vkCreateImage(vk_device(), &ci, nullptr, &img.block_stage) != VK_SUCCESS)
++            throw std::runtime_error("native BC3 block staging image creation failed");
++        VkMemoryRequirements req{};
++        p_vkGetImageMemoryRequirements(vk_device(), img.block_stage, &req);
++        VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
++        ai.allocationSize = req.size;
++        ai.memoryTypeIndex = memory_type(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
++        if (p_vkAllocateMemory(vk_device(), &ai, nullptr, &img.block_stage_memory) != VK_SUCCESS) {
++            p_vkDestroyImage(vk_device(), img.block_stage, nullptr);
++            img.block_stage = VK_NULL_HANDLE;
++            throw std::runtime_error("native BC3 block staging memory allocation failed");
++        }
++        p_vkBindImageMemory(vk_device(), img.block_stage, img.block_stage_memory, 0);
++        VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
++        b.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
++                          VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
++        b.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
++        b.newLayout = VK_IMAGE_LAYOUT_GENERAL;
++        b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
++        b.image = img.block_stage;
++        b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, img.layers};
++        p_vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr,
++                               0, nullptr, 1, &b);
++    }
++    layer = std::min(layer, img.layers - 1);
++    auto& v = g_attachment_views[{img.block_stage, 0u, layer, VK_FORMAT_R32G32B32A32_UINT}];
++    if (!v) {
++        VkImageViewCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
++        ci.image = img.block_stage;
++        ci.viewType = VK_IMAGE_VIEW_TYPE_2D;
++        ci.format = VK_FORMAT_R32G32B32A32_UINT;
++        ci.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, layer, 1};
++        if (p_vkCreateImageView(vk_device(), &ci, nullptr, &v) != VK_SUCCESS) v = VK_NULL_HANDLE;
++    }
++    return v;
++}
++
++// to_stage: the BC3 level's blocks into the staging layer (before a pass that loads them); otherwise the staging
++// layer into the BC3 level (after the pass). Both images stay GENERAL.
++void bc3_block_stage_copy(VkCommandBuffer cb, GpuImage& img, uint32_t level, uint32_t layer, bool to_stage) {
++    if (!img.block_stage) return;
++    level = std::min(level, img.levels - 1);
++    layer = std::min(layer, img.layers - 1);
++    VkMemoryBarrier before{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
++    before.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT |
++                           VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
++    before.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
++    p_vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &before, 0,
++                           nullptr, 0, nullptr);
++    const uint32_t width = std::max(1u, img.width >> level), height = std::max(1u, img.height >> level);
++    VkImageCopy region{};
++    region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, to_stage ? level : 0u, layer, 1};
++    region.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, to_stage ? 0u : level, layer, 1};
++    // A copy between a compressed and an uncompressed format counts its extent in the source's texels.
++    region.extent = to_stage ? VkExtent3D{width, height, 1}
++                             : VkExtent3D{native_bc3_block_extent(width), native_bc3_block_extent(height), 1};
++    p_vkCmdCopyImage(cb, to_stage ? img.image : img.block_stage, VK_IMAGE_LAYOUT_GENERAL,
++                     to_stage ? img.block_stage : img.image, VK_IMAGE_LAYOUT_GENERAL, 1, &region);
++    VkMemoryBarrier after{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
++    after.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
++    after.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
++    p_vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &after, 0,
++                           nullptr, 0, nullptr);
++}
++
++void bc3_block_stage_destroy(GpuImage& img) {
++    if (!img.block_stage) return;
++    GpuImage stage;
++    stage.image = img.block_stage;
++    forget_image_views(stage);
++    p_vkDestroyImage(vk_device(), img.block_stage, nullptr);
++    if (img.block_stage_memory) p_vkFreeMemory(vk_device(), img.block_stage_memory, nullptr);
++    img.block_stage = VK_NULL_HANDLE, img.block_stage_memory = VK_NULL_HANDLE;
++}
 +
 +bool native_volume_ready_for_sample(const Texture& texture) {
 +    std::shared_lock guard(objects_lock());
@@ -12343,7 +12504,7 @@
      bool dirty = t->dirty.exchange(false);
      uint64_t dirty_lo = t->dirty_lo.exchange(UINT64_MAX), dirty_hi = t->dirty_hi.exchange(0);
      if (dirty_hi <= dirty_lo) dirty_lo = 0, dirty_hi = UINT64_MAX;  // marked without a range: all of it
-@@ -589,14 +743,27 @@
+@@ -589,14 +843,27 @@
      static const bool magenta = std::getenv("NX_ALIAS_MAGENTA") != nullptr;
      if (upload && !rt_upload && (t->flags & 0x8) && !img->uploaded && !img->texels && !dirty) {
          if (!t->has_writes.load(std::memory_order_acquire)) {
@@ -12371,7 +12532,7 @@
      if (img->layout == VK_IMAGE_LAYOUT_UNDEFINED) {  // never written: black, not garbage
          transition(cb, *img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
          VkImageSubresourceRange r{img->aspect, 0, img->levels, 0, img->layers};
-@@ -609,11 +776,29 @@
+@@ -609,11 +876,29 @@
  }
  
  VkImageView sampled_view(VkCommandBuffer cb, uint64_t texture, const ImageShape& shape, const ViewInfo* view,
@@ -12402,7 +12563,7 @@
          if (++no_image % 100000 == 1) log("nvn/vk: dummy sampled: %llu with no image, %llu with an incompatible view",
                                            (unsigned long long)no_image, (unsigned long long)incompatible);
          return dummy_view(cb, shape);
-@@ -643,6 +828,7 @@
+@@ -643,6 +928,7 @@
      }
      VkImageView v = view_of(*img, view_type(shape), vi);
      if (!v) {
@@ -12410,7 +12571,7 @@
          *layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
          if (++incompatible % 1000 == 1)
              log("nvn/vk: texture %llx (%ux%u x%u, view type %d) sampled as view type %d: dummy", (unsigned long long)texture,
-@@ -653,6 +839,7 @@
+@@ -653,6 +939,7 @@
  }
  
  VkPipeline compute_pipeline(const ShaderInfo* cs, const ProgramLayout& layout) {
@@ -12418,7 +12579,7 @@
      static std::map<std::pair<const ShaderInfo*, VkPipelineLayout>, VkPipeline> cache;
      auto& p = cache[{cs, layout.layout}];
      if (!p) {
-@@ -665,10 +852,16 @@
+@@ -665,10 +952,16 @@
          sg.requiredSubgroupSize = 32;
          if (gpu_require_subgroup32()) ci.stage.pNext = &sg;
          ci.layout = layout.layout;
@@ -12461,7 +12622,19 @@
  void upload_texture(VkCommandBuffer cb, const Texture& t, GpuImage& img, uint64_t lo = 0, uint64_t hi = UINT64_MAX);
  // Every level and layer to zero (colour; magenta with `magenta`), depth and stencil to 0. Leaves TRANSFER_DST.
  void clear_image(VkCommandBuffer cb, GpuImage& img, bool magenta = false);
-@@ -140,5 +142,8 @@
+@@ -128,6 +130,11 @@
+ void sampled_ready_log();
+ void check_linear_content(Texture& t);  // nvn_sampler.cpp
+ VkImageView attachment_view(GpuImage& img, uint32_t level, uint32_t layer, VkFormat format = VK_FORMAT_UNDEFINED);
++// BC3 integer block attachments are drawn into a staging RGBA32UI image (NX_BC3_DIRECT=1: into the BC3 image's own
++// block-texel views, as before). The pass copies the BC3 blocks in when it loads them and out when it ends.
++bool bc3_block_staging();
++VkImageView bc3_block_stage_view(VkCommandBuffer cb, GpuImage& img, uint32_t layer);
++void bc3_block_stage_copy(VkCommandBuffer cb, GpuImage& img, uint32_t level, uint32_t layer, bool to_stage);
+ // The Vulkan format of a view with NVN format `nvn` (0: the image's own) of `img`: the image's when the view's is not
+ // a same-size colour format it can be viewed as.
+ VkFormat view_format(const GpuImage& img, uint32_t nvn);
+@@ -140,5 +147,8 @@
  bool dummy_ready(const ImageShape& shape);
  // A 1x1 black texture of the shape, for bindings with nothing behind them.
  VkImageView dummy_view(VkCommandBuffer cb, const ImageShape& shape);
@@ -15246,7 +15419,14 @@
  // NVN's GPU side on Vulkan (docs/NVN.md, N3): the host device, a VkImage per NVN texture the GPU touches, the
  // replay of recorded command lists, and presenting a window texture on the host swapchain.
  //
-@@ -20,7 +22,15 @@
+@@ -14,13 +16,22 @@
+ #include <cstdlib>
+ #include <cstring>
+ #include <map>
++#include <mutex>
+ #include <set>
+ #include <string>
+ #include <tuple>
  #include <vector>
  
  #include "nvn_vk.h"
@@ -15262,7 +15442,7 @@
  
  #include <nx/game.h>
  
-@@ -52,6 +62,9 @@
+@@ -52,6 +63,9 @@
  VkFormat g_sc_format = VK_FORMAT_B8G8R8A8_UNORM;
  VkSemaphore g_acquired = VK_NULL_HANDLE, g_rendered = VK_NULL_HANDLE;
  VkBool32 g_depth_clip_control = VK_FALSE;
@@ -15272,7 +15452,119 @@
  bool g_integrated = false;
  bool g_require_sg32 = false;  // compute pipelines are made with a required subgroup size of 32 (Maxwell's warp)  // the chosen GPU is an integrated one (unified memory, the GPU is the long side)
  VkPhysicalDeviceFeatures g_features{};  // the core features enabled (vk_features())
-@@ -176,6 +189,24 @@
+@@ -74,8 +88,78 @@
+ 
+ // A lost device means the GPU hung (a shader looping for ever): the process ends at once. Submitting more work, or
+ // waiting, keeps the GPU stuck, and on macOS that froze WindowServer and restarted the machine.
++bool g_device_fault = false;
++struct AddressBinding { uint64_t base, size, object; int type; bool bound; uint64_t serial; };
++std::mutex g_binding_lock;
++std::vector<AddressBinding> g_bindings;
++uint64_t g_binding_serial = 0;
++
++VKAPI_ATTR VkBool32 VKAPI_CALL binding_report(VkDebugUtilsMessageSeverityFlagBitsEXT,
++    VkDebugUtilsMessageTypeFlagsEXT type, const VkDebugUtilsMessengerCallbackDataEXT* data, void*) {
++    if (!(type & VK_DEBUG_UTILS_MESSAGE_TYPE_DEVICE_ADDRESS_BINDING_BIT_EXT)) return VK_FALSE;
++    for (auto* n = static_cast<const VkBaseInStructure*>(data->pNext); n; n = n->pNext) {
++        if (n->sType != VK_STRUCTURE_TYPE_DEVICE_ADDRESS_BINDING_CALLBACK_DATA_EXT) continue;
++        auto* b = reinterpret_cast<const VkDeviceAddressBindingCallbackDataEXT*>(n);
++        AddressBinding r{b->baseAddress, b->size, data->objectCount ? data->pObjects[0].objectHandle : 0,
++                         data->objectCount ? int(data->pObjects[0].objectType) : 0,
++                         b->bindingType == VK_DEVICE_ADDRESS_BINDING_TYPE_BIND_EXT, 0};
++        std::lock_guard lock(g_binding_lock);
++        r.serial = ++g_binding_serial;
++        g_bindings.push_back(r);
++    }
++    return VK_FALSE;
++}
++
++void log_fault_bindings(uint64_t address) {
++    std::lock_guard lock(g_binding_lock);
++    log("nvn/vk: %zu address binding events recorded", g_bindings.size());
++    const AddressBinding* below = nullptr; const AddressBinding* above = nullptr;
++    for (auto& b : g_bindings) {
++        if (b.base <= address && (!below || b.base + b.size > below->base + below->size)) below = &b;
++        if (b.base > address && (!above || b.base < above->base)) above = &b;
++    }
++    for (auto* b : {below, above})
++        if (b) log("nvn/vk: nearest binding #%llu %s base %llx end %llx type %d handle %llx",
++            (unsigned long long)b->serial, b->bound ? "bind" : "unbind", (unsigned long long)b->base,
++            (unsigned long long)(b->base + b->size), b->type, (unsigned long long)b->object);
++    unsigned shown = 0;
++    for (auto it = g_bindings.rbegin(); it != g_bindings.rend() && shown < 24; ++it) {
++        if (address + 0x10000 < it->base || address >= it->base + it->size + 0x10000) continue;
++        ++shown;
++        log("nvn/vk: binding #%llu %s base %llx size %llx end %llx object type %d handle %llx%s",
++            (unsigned long long)it->serial, it->bound ? "bind" : "unbind", (unsigned long long)it->base,
++            (unsigned long long)it->size, (unsigned long long)(it->base + it->size), it->type,
++            (unsigned long long)it->object,
++            address >= it->base && address < it->base + it->size ? " CONTAINS" : " near");
++    }
++}
++
++void log_device_fault() {
++    if (!g_device_fault || !p_vkGetDeviceFaultInfoEXT) return;
++    VkDeviceFaultCountsEXT counts{VK_STRUCTURE_TYPE_DEVICE_FAULT_COUNTS_EXT};
++    if (p_vkGetDeviceFaultInfoEXT(g_device, &counts, nullptr) < 0) { log("nvn/vk: device fault: no counts"); return; }
++    std::vector<VkDeviceFaultAddressInfoEXT> addresses(counts.addressInfoCount);
++    std::vector<VkDeviceFaultVendorInfoEXT> vendor(counts.vendorInfoCount);
++    VkDeviceFaultInfoEXT info{VK_STRUCTURE_TYPE_DEVICE_FAULT_INFO_EXT};
++    info.pAddressInfos = addresses.data();
++    info.pVendorInfos = vendor.data();
++    counts.vendorBinarySize = 0;
++    const VkResult r = p_vkGetDeviceFaultInfoEXT(g_device, &counts, &info);
++    log("nvn/vk: device fault (%d): %s; %u addresses, %u vendor records", int(r), info.description,
++        counts.addressInfoCount, counts.vendorInfoCount);
++    for (const auto& a : addresses) {
++        log("nvn/vk: fault address type %d address %llx precision %llx", int(a.addressType),
++            (unsigned long long)a.reportedAddress, (unsigned long long)a.addressPrecision);
++        log_fault_bindings(a.reportedAddress);
++    }
++    for (const auto& v : vendor)
++        log("nvn/vk: fault vendor %s code %llx data %llx", v.description, (unsigned long long)v.vendorFaultCode,
++            (unsigned long long)v.vendorFaultData);
++}
++
+ [[noreturn]] void gpu_hung(const char* why) {
+     log("nvn/vk: GPU hang (%s): stopping", why);
++    log_device_fault();
+     std::fprintf(stderr, "nvn/vk: GPU hang (%s): stopping\n", why);
+     _exit(4);
+ }
+@@ -127,7 +211,24 @@
+     ici.pApplicationInfo = &app;
+     ici.enabledExtensionCount = uint32_t(exts.size());
+     ici.ppEnabledExtensionNames = exts.data();
++    const char* fault_env = std::getenv("NX_DEVICE_FAULT");
++    const bool fault_diag = fault_env && fault_env[0] == '1' && has_extension(iext, "VK_EXT_debug_utils");
++    if (fault_diag) {
++        exts.push_back("VK_EXT_debug_utils");
++        ici.enabledExtensionCount = uint32_t(exts.size());
++        ici.ppEnabledExtensionNames = exts.data();
++    }
+     if (!check(p_create_instance(&ici, nullptr, &g_instance), "vkCreateInstance")) return false;
++    if (fault_diag) {
++        auto create = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(gipa(g_instance, "vkCreateDebugUtilsMessengerEXT"));
++        VkDebugUtilsMessengerCreateInfoEXT mci{VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT};
++        mci.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT |
++                              VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
++        mci.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_DEVICE_ADDRESS_BINDING_BIT_EXT;
++        mci.pfnUserCallback = binding_report;
++        VkDebugUtilsMessengerEXT messenger = VK_NULL_HANDLE;
++        log("nvn/vk: address binding messenger %d", create ? int(create(g_instance, &mci, nullptr, &messenger)) : -999);
++    }
+     for (size_t k = 0; k < g_entry_count; k++)
+         if (auto p = gipa(g_instance, g_entries[k].name)) *g_entries[k].pfn = p;
+     p_enum_physical = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(gipa(g_instance, "vkEnumeratePhysicalDevices"));
+@@ -147,6 +248,7 @@
+     p_vkGetPhysicalDeviceProperties(g_physical, &props);
+     p_vkGetPhysicalDeviceMemoryProperties(g_physical, &g_memory);
+     g_integrated = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
++    if (g_integrated) plat::memory_guard_shared_gpu_memory();
+     // An integrated GPU shares the package's power budget with the CPU: ask the desktop for its performance profile
+     // (NX_POWER_PROFILE=1: also with a discrete GPU; 0: never). frame_stats.cpp.
+     if (g_integrated || (std::getenv("NX_POWER_PROFILE") && std::getenv("NX_POWER_PROFILE")[0] == '1'))
+@@ -176,6 +278,24 @@
      std::vector<VkExtensionProperties> dext(n);
      p_vkEnumerateDeviceExtensionProperties(g_physical, nullptr, &n, dext.data());
      std::vector<const char*> dexts = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
@@ -15297,7 +15589,7 @@
      // Features: everything core the GPU has, dynamic rendering (1.3), 8-bit indices (NVN has them), clip-space
      // depth -1..1 (NVN's default depth mode, what Wonder uses), and on MoltenVK the portability subset's own
      // features, which must be enabled to be used.
-@@ -183,6 +214,8 @@
+@@ -183,6 +303,8 @@
      VkPhysicalDeviceVulkan13Features f13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
      VkPhysicalDeviceIndexTypeUint8FeaturesEXT fu8{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_INDEX_TYPE_UINT8_FEATURES_EXT};
      VkPhysicalDeviceDepthClipControlFeaturesEXT fclip{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_CLIP_CONTROL_FEATURES_EXT};
@@ -15306,7 +15598,7 @@
      struct {  // VkPhysicalDevicePortabilitySubsetFeaturesKHR, without its header (beta extensions)
          VkStructureType sType = VkStructureType(1000163000);
          void* pNext = nullptr;
-@@ -198,11 +231,23 @@
+@@ -198,11 +320,34 @@
          dexts.push_back("VK_EXT_depth_clip_control");
          *tail = &fclip, tail = &fclip.pNext;
      }
@@ -15316,6 +15608,17 @@
 +    }
 +    if(has_extension(dext,"VK_EXT_robustness2")){
 +        dexts.push_back("VK_EXT_robustness2");*tail=&fnull;tail=&fnull.pNext;
++    }
++    VkPhysicalDeviceFaultFeaturesEXT ffault{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT};
++    VkPhysicalDeviceAddressBindingReportFeaturesEXT fbinding{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ADDRESS_BINDING_REPORT_FEATURES_EXT};
++    if (const char* e = std::getenv("NX_DEVICE_FAULT"); e && e[0] == '1' && has_extension(dext, "VK_EXT_device_fault")) {
++        dexts.push_back("VK_EXT_device_fault");
++        *tail = &ffault, tail = &ffault.pNext;
++        g_device_fault = true;
++        if (has_extension(dext, "VK_EXT_device_address_binding_report")) {
++            dexts.push_back("VK_EXT_device_address_binding_report");
++            *tail = &fbinding, tail = &fbinding.pNext;
++        }
 +    }
      if (has_extension(dext, "VK_KHR_portability_subset")) {
          dexts.push_back("VK_KHR_portability_subset");
@@ -15331,7 +15634,7 @@
      {   // The translated shaders assume Maxwell's warp of 32 (TRANSLATOR.md). Intel runs subgroups of 8, 16 or 32 as its
          // compiler chooses; where the size can be pinned (core 1.3 subgroup size control), compute pipelines pin 32.
          VkPhysicalDeviceSubgroupSizeControlProperties sgc{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES};
-@@ -217,6 +262,8 @@
+@@ -217,6 +362,8 @@
              g_require_sg32 ? "pinned to 32" : "left to the driver");
      }
      g_depth_clip_control = fclip.depthClipControl;
@@ -15340,7 +15643,7 @@
      g_features = features.features;
      // NX_ASTC_DECODE=1|linear|srgb: the CPU decoder even where the GPU has ASTC (to compare the two on one GPU).
      set_astc_native(g_features.textureCompressionASTC_LDR);
-@@ -396,11 +443,23 @@
+@@ -396,11 +543,23 @@
  }  // namespace
  
  std::recursive_mutex& gpu_lock() { return g_gpu; }
@@ -15364,7 +15667,7 @@
  const VkPhysicalDeviceFeatures& vk_features() { return g_features; }
  bool gpu_is_integrated() { return g_integrated; }
  bool gpu_require_subgroup32() { return g_require_sg32; }
-@@ -479,7 +538,9 @@
+@@ -479,7 +638,9 @@
      p_vkResetCommandBuffer(g_cb, 0);
      VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
      bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -15375,7 +15678,7 @@
  }
  
  // Where the submitting thread's time goes, logged with the draw stats, per presented frame: the replay (recording
-@@ -491,6 +552,7 @@
+@@ -491,6 +652,7 @@
  
  void end_and_wait(VkSemaphore wait, VkSemaphore signal) {
      uint64_t t0 = plat::monotonic_ns();
@@ -15383,7 +15686,7 @@
      p_vkEndCommandBuffer(g_cb);
      VkPipelineStageFlags stage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
      VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
-@@ -533,12 +595,24 @@
+@@ -533,12 +695,24 @@
      frame_log(frames);
      creation_log(frames);  // pipelines and ASTC decodes of the window; saves the pipeline cache now and then
      g_timing = {};
@@ -15409,7 +15712,7 @@
  };
  
  }  // namespace
-@@ -552,9 +626,13 @@
+@@ -552,9 +726,13 @@
  
  void gpu_submit(const std::vector<std::shared_ptr<CmdList>>& lists, std::shared_ptr<const DeferredValues> deferred) {
      g_deferred = std::move(deferred);
@@ -15423,7 +15726,7 @@
      uint64_t lists_epoch = 0;
      for (auto& l : lists) lists_epoch = std::max(lists_epoch, l->epoch);
      ReplayScope replay(lists_epoch);  // the texture mark (#55, #57), then drain_objects (under the GPU lock, #50)
-@@ -599,6 +677,22 @@
+@@ -599,6 +777,22 @@
      const FrameTimes f2 = frame_times();
      g_timing.encode_ns += f2.encode_ns - f_in.encode_ns, g_timing.fence_ns += f2.fence_ns - f_in.fence_ns;
      g_timing.submit_ns += plat::monotonic_ns() - t_in;
@@ -15446,7 +15749,7 @@
  }
  
  // Headless: the presented texture is only counted, logged and dumped (no swapchain). Nothing is submitted unless a
-@@ -638,6 +732,8 @@
+@@ -638,6 +832,8 @@
  }
  
  void gpu_present(uint64_t texture, const int32_t* crop) {
@@ -15455,7 +15758,7 @@
      plat::perf_hint_thread();  // the thread that presents takes part in the frame (perf_hint.cpp)
      std::lock_guard lk(g_gpu);
      PresentTimer timer;
-@@ -690,6 +786,27 @@
+@@ -690,6 +886,27 @@
          blit.dstOffsets[1] = {int32_t(g_sc_extent.width), int32_t(g_sc_extent.height), 1};
          p_vkCmdBlitImage(g_cb, src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst.image,
                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
@@ -15483,7 +15786,7 @@
      }
      if (!drawn) transition(g_cb, dst, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
      static uint64_t presents = 0;
-@@ -729,4 +846,80 @@
+@@ -729,4 +946,80 @@
      if (remake) make_swapchain();
  }
  
@@ -15566,15 +15869,19 @@
  }  // namespace nx::nvn
 --- a/runtime/src/nvn/nvn_vk.h
 +++ b/runtime/src/nvn/nvn_vk.h
-@@ -27,6 +27,7 @@
+@@ -27,6 +27,11 @@
      VkComponentMapping swizzle{};  // for sampling (attachment views stay identity)
      bool storage = false;          // created with VK_IMAGE_USAGE_STORAGE_BIT (compute shaders write it)
      bool mutable_format = true;
 +    bool block_texel_views = false; // BC3 storage with admitted integer attachment views.
++    // Where those attachments are drawn (nvn_pipeline.cpp, bc3_block_stage_view): RGBA32UI, one level, the image's
++    // layers, copied into the BC3 image when the pass ends.
++    VkImage block_stage = VK_NULL_HANDLE;
++    VkDeviceMemory block_stage_memory = VK_NULL_HANDLE;
      uint64_t rendered_at = 0;      // the pass-end serial of the last pass that rendered into it (nvn_draw.cpp, G4)    // views may use another format (MUTABLE_FORMAT; nvn_image.cpp, ubwc_flags)
      // An R8 texture always read as (1, 1, 1, R) (a glyph cache): stored as RGBA8 (255, 255, 255, R) and sampled
      // without swizzle. MoltenVK returned alpha 0 for that view swizzle on a 2D-array view, so all text was invisible.
-@@ -35,8 +36,11 @@
+@@ -35,8 +40,11 @@
      bool uw = false;          // NX_ULTRAWIDE: a widened render target (nvn_ultrawide.cpp)
  };
  
@@ -15586,7 +15893,7 @@
  // The core features the device was created with (all the GPU has): depthClamp, depthBiasClamp, depthBounds, ...
  const VkPhysicalDeviceFeatures& vk_features();
  bool gpu_require_subgroup32();  // compute pipelines pin the subgroup size to 32 (nvn_pipeline.cpp)
-@@ -225,6 +229,8 @@
+@@ -225,8 +233,11 @@
  std::shared_ptr<CmdList> submit_command_list(uint64_t handle);  // command_list(), once per handle per submit
  void submit_lists_reset();  // at each submit's start (draw_begin_submit)
  
@@ -15594,8 +15901,11 @@
 +void replay_buffer_texture_copy(VkCommandBuffer cb,const Cmd& c,const CmdList& list);
  void replay_copy(VkCommandBuffer cb, const Cmd& c, const CmdList& list);  // nvn_copy.cpp: texture copies
  void forget_image_views(const GpuImage& img);
++void bc3_block_stage_destroy(GpuImage& img);  // nvn_pipeline.cpp
  // nvn_debug.cpp: NX_SNAP_DRAWS mid-frame snapshots of colour target 0.
-@@ -243,6 +249,11 @@
+ bool debug_snap_wanted(uint64_t draw);
+ // nvn_debug.cpp: NX_ZERO_DRAWS, shader pairs whose draws produce no pixel.
+@@ -243,6 +254,11 @@
  
  // nvn_debug.cpp: GPU time per render pass (NX_GPU_PROFILE=1).
  bool gpu_profile_on();  // NX_GPU_PROFILE=1: per-pass labels, every submit waited for (nvn_debug.cpp)
@@ -15796,6 +16106,16 @@
  int64_t current_thread_id();  // the host OS thread id
  // Samples the given threads (thread CPU time, 1 kHz) for `seconds`: host pc, a few host frames and the guest lr
  // (read through guest_lr[k], the thread's x30). Writes one line per sample to `path`:
+@@ -96,6 +97,9 @@
+ bool headless();
+ // Ends the process when its memory footprint passes NX_MEM_LIMIT_GB (default 8); logs it every 30 s (macOS).
+ void start_memory_guard();
++// The GPU in use keeps its textures in system memory (integrated): without NX_MEM_LIMIT_GB, raise the default limit
++// to cover them (memguard_win.cpp; nothing elsewhere).
++void memory_guard_shared_gpu_memory();
+ // How much of [from, to) (monotonic ns) the memory guard spent reading (memguard_android.cpp; 0 elsewhere).
+ uint64_t memguard_overlap_ns(uint64_t from, uint64_t to);
+ // The calling thread's CPU time, page faults (major, minor) and context switches (voluntary, involuntary)
 --- a/runtime/src/platform_android.cpp
 +++ b/runtime/src/platform_android.cpp
 @@ -133,6 +133,7 @@
@@ -23491,3 +23811,106 @@
 + current=GetDesktopWindow();auto foreign=nx::mk8_window_controller();nx::IpcCtx request;request.cmd=10;check(foreign->handle(request)!=0);
 + std::cout<<"window_controller checks="<<n<<" PASS\n";return 0;
 +}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+--- a/runtime/src/memguard_android.cpp
++++ b/runtime/src/memguard_android.cpp
+@@ -71,6 +71,8 @@
+     return total;
+ }
+ 
++void memory_guard_shared_gpu_memory() {}  // the limit here already assumes shared memory, or none is counted
++
+ void start_memory_guard() {
+     const char* e = std::getenv("NX_MEM_LIMIT_GB");
+     double ram = double(sysconf(_SC_PHYS_PAGES)) * double(sysconf(_SC_PAGESIZE)) / double(1ull << 30);
+--- a/runtime/src/memguard_linux.cpp
++++ b/runtime/src/memguard_linux.cpp
+@@ -28,6 +28,8 @@
+ }
+ 
+ }  // namespace
++
++void memory_guard_shared_gpu_memory() {}  // the limit here already assumes shared memory, or none is counted
+ 
+ void start_memory_guard() {
+     const char* e = std::getenv("NX_MEM_LIMIT_GB");
+--- a/runtime/src/memguard_mac.cpp
++++ b/runtime/src/memguard_mac.cpp
+@@ -25,6 +25,8 @@
+ }
+ 
+ }  // namespace
++
++void memory_guard_shared_gpu_memory() {}  // the limit here already assumes shared memory, or none is counted
+ 
+ void start_memory_guard() {
+     const char* e = std::getenv("NX_MEM_LIMIT_GB");
+--- a/runtime/src/memguard_win.cpp
++++ b/runtime/src/memguard_win.cpp
+@@ -6,6 +6,8 @@
+ #include <windows.h>
+ #include <psapi.h>
+ 
++#include <algorithm>
++#include <atomic>
+ #include <chrono>
+ #include <cstdint>
+ #include <cstdio>
+@@ -35,16 +37,42 @@
+     return gb > 0 ? gb : 8.0;
+ }
+ 
++// The default limit when the GPU keeps its textures in system memory (an integrated GPU): 16 GB, or three quarters
++// of the machine's RAM if that is less, never under 8. MK8D peaked at 9 GB there (the title demo, 2026-12-06) and
++// 4.4 GB with a discrete GPU.
++double shared_gpu_limit_gb(uint64_t physical_bytes) {
++    const double ram = double(physical_bytes) / double(1ull << 30);
++    return std::max(8.0, std::min(16.0, ram * 0.75));
++}
++
+ #ifndef NX_MEMGUARD_STANDALONE
+ 
++namespace {
++std::atomic<uint64_t> g_limit_bytes{0};
++}
++
++void memory_guard_shared_gpu_memory() {
++    if (const char* e = std::getenv("NX_MEM_LIMIT_GB"); e && *e) return;  // the user's own limit stands
++    MEMORYSTATUSEX status{};
++    status.dwLength = sizeof status;
++    if (!GlobalMemoryStatusEx(&status)) return;
++    const double gb = shared_gpu_limit_gb(status.ullTotalPhys);
++    const uint64_t bytes = uint64_t(gb * double(1ull << 30));
++    if (bytes <= g_limit_bytes.load()) return;
++    g_limit_bytes.store(bytes);
++    log("memory: integrated GPU (textures in system memory): limit %.1f GB", gb);
++}
++
+ void start_memory_guard() {
+-    const double gb = memory_limit_gb(std::getenv("NX_MEM_LIMIT_GB"));
+-    const uint64_t limit = uint64_t(gb * double(1ull << 30));
+-    log("memory: guard on, limit %.1f GB (NX_MEM_LIMIT_GB)", gb);
+-    std::thread([limit, gb] {
++    const double initial = memory_limit_gb(std::getenv("NX_MEM_LIMIT_GB"));
++    g_limit_bytes.store(uint64_t(initial * double(1ull << 30)));
++    log("memory: guard on, limit %.1f GB (NX_MEM_LIMIT_GB)", initial);
++    std::thread([] {
+         uint64_t ticks = 0, peak = 0;
+         for (;;) {
+             std::this_thread::sleep_for(std::chrono::milliseconds(250));
++            const uint64_t limit = g_limit_bytes.load();
++            const double gb = double(limit) / double(1ull << 30);
+             uint64_t f = memory_footprint();
+             if (f > peak) peak = f;
+             if (++ticks % 120 == 0)
+--- a/tests/memguard_test.cpp
++++ b/tests/memguard_test.cpp
+@@ -17,6 +17,9 @@
+     check(memory_limit_gb("-2") == 8.0, "negative limit is 8 GB");
+     check(memory_limit_gb("5.5") == 5.5, "5.5 GB");
+     check(memory_limit_gb("12") == 12.0, "12 GB");
++    check(shared_gpu_limit_gb(uint64_t(64) << 30) == 16.0, "integrated GPU, 64 GB RAM: 16 GB");
++    check(shared_gpu_limit_gb(uint64_t(16) << 30) == 12.0, "integrated GPU, 16 GB RAM: 12 GB");
++    check(shared_gpu_limit_gb(uint64_t(8) << 30) == 8.0, "integrated GPU, 8 GB RAM: never under 8 GB");
+ 
+     const uint64_t before = memory_footprint();
+     check(before > 0, "footprint readable");

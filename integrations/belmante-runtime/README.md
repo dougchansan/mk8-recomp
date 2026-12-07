@@ -182,7 +182,15 @@ HDR face reports read only face zero and carry explicit errata. AMD driver
 BC1–BC5 snapshots now copy the stored blocks and decode them on the CPU (sRGB
 formats are linearized, as the RGBA8 blit did); other formats still blit.
 Gameplay never blits compressed images. With this, the full `--gpu` fixture
-(3,253 checks) passes again on that driver. Optional uniform
+(3,253 checks) passes again on that driver. AMD's driver for RDNA2 integrated
+graphics (Vulkan driver 2.0.353) renders layers above 0 of a BC3 block-texel view
+to the wrong address: in the game that was an invalid GPU write and a device loss
+about 11 s into boot. BC3 integer block attachments are now drawn into an
+RGBA32UI staging image and copied into the BC3 blocks when the pass ends, on
+every GPU (`NX_BC3_DIRECT=1` restores the direct path). On integrated GPUs the
+Windows memory guard's default limit is 16 GB (three quarters of RAM if less),
+because textures live in system memory there. `NX_DEVICE_FAULT=1` logs the
+driver's fault report and the nearest GPU address bindings after a device loss. Optional uniform
 captures copy actual GPU-bound ranges and retire them after their fence, with an
 authored GPU-write/offset regression. Actual MK8D startup reaches its owned window,
 Vulkan device/queue, three presentation textures, command-buffer setup, native

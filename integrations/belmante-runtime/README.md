@@ -4,8 +4,8 @@ This experimental adaptation uses the MIT-licensed
 [SuperMarioWonderRecomp](https://github.com/BelmanteGu/SuperMarioWonderRecomp)
 runtime and AArch64-to-C++ recompiler, pinned in `UPSTREAM.json`. Preserve
 `LICENSE.upstream`; local modifications are GPL-3.0-or-later. The recipe contains
-no game code, assets or generated modules. Native runtime 0.1.0 (tag
-`native-runtime-v0.1.0`) is a source-only tag of this recipe; no binary or download
+no game code, assets or generated modules. Native runtime 0.1.1 (tag
+`native-runtime-v0.1.1`) is a source-only tag of this recipe; no binary or download
 is available.
 
 The recipe reconstructs R353 (229 generic files). Its revalidated scalar-property

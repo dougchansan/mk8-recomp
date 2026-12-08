@@ -4,7 +4,7 @@ Mario Kart 8 Deluxe on PC, three ways:
 
 - **Local multiplayer for 2–8 players** in one race, on one screen. This is a mod for the Switch game, played in the suyu emulator. Version 1.1.0 is the current source.
 - **A static recompiler inside suyu.** It translates the game's AArch64 code to native x86-64 ahead of time. It reached 56–60 FPS in September 2026, and its releases live in the suyu fork.
-- **A standalone native runtime**: recompiled CPU code with native graphics, audio, input and storage, without the emulator. Native runtime 0.1.0 is a source-only recipe: you build the game from your own dump. It is still in development and has no download.
+- **A standalone native runtime**: recompiled CPU code with native graphics, audio, input and storage, without the emulator. Native runtime 0.1.1 is a source-only recipe: you build the game from your own dump. It is still in development and has no download.
 
 This repository is `dougchansan/mk8-recomp`.
 
@@ -14,7 +14,7 @@ This repository is `dougchansan/mk8-recomp`.
 |---|---|---|
 | Local multiplayer mod | **1.1.0**: 2–8 players tested in suyu | [below](#local-multiplayer-28-players) |
 | Static recompiler in suyu | v0.0.11 (September 2026); no longer developed here | [below](#static-recompiler-in-suyu-historical) |
-| Native runtime | **0.1.0** source recipe: single-player Grand Prix races at about 60 FPS on a discrete AMD GPU; 5–8 players far from full speed | [below](#native-runtime-in-development) |
+| Native runtime | **0.1.1** source recipe: single-player Grand Prix races at about 60 FPS on a discrete AMD GPU and finish on an integrated one; 5–8 players far from full speed | [below](#native-runtime-in-development) |
 
 ## Local multiplayer (2–8 players)
 
@@ -64,17 +64,19 @@ The [Belmante runtime integration](integrations/belmante-runtime/README.md) conn
 - Higher refresh rates.
 - Local multiplayer at 7–8 players: 6–9 FPS in November 2026. Translating the game's GPU commands to Vulkan is CPU-bound there, and seven players also show a bloom flash.
 
-**Native runtime 0.1.0 (source only, December 2026)**
+**Native runtime 0.1.1 (source only, December 2026)**
 
-The tag `native-runtime-v0.1.0` marks a tested recipe, not a download. You prepare the pinned upstream runtime, generate the recompiled code from your own 4.0.0 dump and compile it yourself; see [Prepare locally](integrations/belmante-runtime/README.md#prepare-locally). Nothing game-linked is published, and the executable you build must not be redistributed.
+The tag `native-runtime-v0.1.1` marks a tested recipe, not a download. You prepare the pinned upstream runtime, generate the recompiled code from your own 4.0.0 dump and compile it yourself; see [Prepare locally](integrations/belmante-runtime/README.md#prepare-locally). Nothing game-linked is published, and the executable you build must not be redistributed.
 
-Tested on Windows 11 with a Ryzen 9 9950X3D and a Radeon RX 9070 XT (driver 26.11.2), building with no prebuilt modules:
+0.1.1 fixes the integrated-GPU boot hang in 0.1.0 (`native-runtime-v0.1.0`). On the 9950X3D's built-in Radeon graphics (driver 2.0.353) the 0.1.0 game hung about 11 s into boot (`GPU hang (vkQueueSubmit)`), because that driver writes the wrong layers when the game draws into compressed BC3 textures. 0.1.1 draws those into an ordinary staging image and copies the blocks in. Its Grand Prix race reaches the results table at about 20–38 FPS on the integrated GPU, with memory peaking near 8.6 GB (textures live in system memory there, so the default memory limit on integrated GPUs is 16 GB), and at 60.00 FPS on the RX 9070 XT (worst frame 41 ms). The GPU checks pass on both.
+
+The 0.1.0 release test, on Windows 11 with a Ryzen 9 9950X3D and a Radeon RX 9070 XT (driver 26.11.2), building with no prebuilt modules:
 - The generated code matched the private reference build file for file (406 of 406).
 - All 57 test suites and the 8 device-fixture variants passed, including 3,253 GPU checks.
 - A Grand Prix race ran through all three laps to the results table: 59.89 FPS over a 298 s racing window, median frame 16.67 ms, worst 37 ms, with no fatal errors.
 
 Known issues:
-- **Integrated GPUs (fixed on `main` after 0.1.0):** in the 0.1.0 tag the game hangs about 11 s into boot on the 9950X3D's built-in Radeon graphics (`GPU hang (vkQueueSubmit)`). That driver writes the wrong layers when the game draws into compressed BC3 textures. The recipe on `main` now draws those into an ordinary staging image and copies the blocks in. With it, a Grand Prix race on the integrated GPU reaches the results table at about 20–38 FPS, with memory peaking near 8.6 GB (textures live in system memory there, so the default memory limit on integrated GPUs is 16 GB). The discrete GPU still runs the race at 60 FPS.
+- **Integrated GPUs:** only this one integrated GPU and driver were tested, with one race each.
 - **Vulkan glue:** the release test reused previously generated `vk_gen.h/.cpp`; the `--vulkan-registry` step that regenerates them from `vk.xml` was not run.
 - **Not tested:** Windows 10, Linux, NVIDIA and Intel GPUs, physical controllers in this build, and courses beyond the Mushroom Cup.
 

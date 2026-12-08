@@ -237,7 +237,11 @@ uses the existing native Windows toolchain and Vulkan headers. On Linux it build
 with clang, SDL3 (found through `CMAKE_PREFIX_PATH`), the system Vulkan loader and
 the system libavcodec/libavutil (found through pkg-config; they decode the menus'
 H.264 movies, which Media Foundation decodes on Windows). Tested there: Ubuntu 24.04,
-clang 18, SDL 3.2.28, libavcodec 6.1.1. Configure with
+clang 18, SDL 3.2.28, libavcodec 6.1.1. On macOS (Apple silicon) it builds with Apple
+clang and Homebrew `sdl3`, `molten-vk`, `vulkan-loader`, `vulkan-headers`, `ffmpeg` and
+`pkgconf` (`CMAKE_PREFIX_PATH=/opt/homebrew`). Tested there: macOS 26.1, Apple clang 17,
+SDL 3.4.18, MoltenVK 1.4.2, libavcodec 63, with `vk_gen` regenerated from Homebrew's
+`vk.xml` 1.4.363. Configure with
 `-DNX_GAME=mk8d -DNX_TESTS=ON`, `-DNX_GEN_DIR=<prepared>/private/gen` and
 `-DNX_VULKAN_SDK=<installed Vulkan headers root>`. Limit compilation to two jobs
 in total and avoid other compiler work concurrently. Run CTest after building.

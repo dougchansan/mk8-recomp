@@ -233,7 +233,11 @@ python integrations/belmante-runtime/generate.py --prepared ./local/mk8-native -
 ```
 
 Generation requires an existing Python Capstone installation. Prepared source
-uses the existing native Windows toolchain and Vulkan headers. Configure with
+uses the existing native Windows toolchain and Vulkan headers. On Linux it builds
+with clang, SDL3 (found through `CMAKE_PREFIX_PATH`), the system Vulkan loader and
+the system libavcodec/libavutil (found through pkg-config; they decode the menus'
+H.264 movies, which Media Foundation decodes on Windows). Tested there: Ubuntu 24.04,
+clang 18, SDL 3.2.28, libavcodec 6.1.1. Configure with
 `-DNX_GAME=mk8d -DNX_TESTS=ON`, `-DNX_GEN_DIR=<prepared>/private/gen` and
 `-DNX_VULKAN_SDK=<installed Vulkan headers root>`. Limit compilation to two jobs
 in total and avoid other compiler work concurrently. Run CTest after building.

@@ -1,6 +1,6 @@
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -36,6 +36,118 @@
+@@ -36,6 +36,128 @@
  option(NX_TESTS "Build the standalone unit tests" OFF)
  if(NX_TESTS AND NOT ANDROID)
      enable_testing()
@@ -81,27 +81,35 @@
 +    add_executable(texture_format_test tests/texture_format_test.cpp)
 +    target_include_directories(texture_format_test PRIVATE runtime/src)
 +    add_test(NAME texture_format COMMAND texture_format_test)
++    if(WIN32)  # creates and destroys real Win32 windows
 +    add_executable(vi_state_test tests/vi_state_test.cpp runtime/src/vi_state.cpp)
 +    target_include_directories(vi_state_test PRIVATE runtime/include runtime/src)
 +    add_test(NAME vi_state COMMAND vi_state_test)
++    endif()
 +    add_executable(module_init_test tests/module_init_test.cpp runtime/src/module_init.cpp)
 +    target_include_directories(module_init_test PRIVATE runtime/include runtime/src)
 +    add_test(NAME module_init COMMAND module_init_test)
 +    add_executable(verified_parental_test tests/verified_parental_test.cpp runtime/src/mk8_verified_services.cpp runtime/src/verified_services/event.cpp runtime/src/verified_services/services/addon_content.cpp runtime/src/verified_services/services/parental_control.cpp)
 +    target_include_directories(verified_parental_test PRIVATE runtime/include runtime/src)
-+    target_link_libraries(verified_parental_test PRIVATE bcrypt)
++    if(WIN32)
++        target_link_libraries(verified_parental_test PRIVATE bcrypt)
++    endif()
 +    target_compile_definitions(verified_parental_test PRIVATE _CRT_SECURE_NO_WARNINGS)
 +    add_test(NAME verified_parental COMMAND verified_parental_test)
++    if(WIN32)  # hides, shows and focuses real Win32 windows
 +    add_executable(focus_policy_test tests/focus_policy_test.cpp runtime/src/mk8_focus_policy.cpp)
 +    target_include_directories(focus_policy_test PRIVATE runtime/include runtime/src)
 +    add_test(NAME focus_policy COMMAND focus_policy_test)
 +    set_tests_properties(focus_policy PROPERTIES TIMEOUT 10)
++    endif()
 +    add_executable(ipc_domain_test tests/ipc_domain_test.cpp runtime/src/ipc.cpp)
 +    target_include_directories(ipc_domain_test PRIVATE runtime/include runtime/src)
 +    add_test(NAME ipc_domain COMMAND ipc_domain_test)
++    if(WIN32)  # creates real Win32 windows
 +    add_executable(window_controller_test tests/window_controller_test.cpp runtime/src/mk8_window_controller.cpp)
 +    target_include_directories(window_controller_test PRIVATE runtime/include runtime/src)
 +    add_test(NAME window_controller COMMAND window_controller_test)
++    endif()
 +    add_executable(loader_symbol_test tests/loader_symbol_test.cpp runtime/src/loader.cpp)
 +    target_include_directories(loader_symbol_test PRIVATE runtime/include runtime/src)
 +    target_compile_definitions(loader_symbol_test PRIVATE _CRT_SECURE_NO_WARNINGS)
@@ -112,14 +120,16 @@
 +    target_include_directories(romfs_image_test PRIVATE runtime/src)
 +    set(NX_ROMFS_FIXTURES "${CMAKE_SOURCE_DIR}/tests/romfs-fixtures" CACHE PATH "Authored RomFS test inputs")
 +    add_test(NAME romfs_image COMMAND romfs_image_test "${NX_ROMFS_FIXTURES}")
++    if(WIN32)  # opens its fixtures with the Win32 share-mode API
 +    add_executable(native_readonly_storage_test tests/native_readonly_storage_test.cpp)
 +    target_include_directories(native_readonly_storage_test PRIVATE runtime/src)
 +    target_link_libraries(native_readonly_storage_test PRIVATE bcrypt)
 +    add_test(NAME native_readonly_storage COMMAND native_readonly_storage_test "${NX_ROMFS_FIXTURES}")
++    endif()
      add_executable(gpu_pick_test tests/gpu_pick_test.cpp runtime/src/nvn/nvn_gpu_pick.cpp)
      target_compile_definitions(gpu_pick_test PRIVATE NX_GPU_PICK_STANDALONE)
      target_include_directories(gpu_pick_test PRIVATE runtime/src/nvn)
-@@ -67,7 +179,14 @@
+@@ -67,7 +189,14 @@
      return()
  endif()
  
@@ -135,7 +145,7 @@
      file(GLOB src CONFIGURE_DEPENDS "${NX_GEN_DIR}/${mod}/*.cpp")
      add_library(game_${mod} STATIC ${src})
      target_include_directories(game_${mod} PRIVATE runtime/include "${NX_GEN_DIR}/${mod}")
-@@ -84,8 +203,10 @@
+@@ -84,8 +213,10 @@
          target_compile_options(game_${mod} PRIVATE -O2 -fvisibility=hidden -march=x86-64-v3 -ffp-contract=off)
      endif()
  endforeach()
@@ -146,7 +156,7 @@
      runtime/src/main.cpp
      runtime/src/sampler.cpp
      runtime/src/loader.cpp
-@@ -93,6 +214,12 @@
+@@ -93,6 +224,12 @@
      runtime/src/kernel.cpp
      runtime/src/kernel_watch.cpp
      runtime/src/ipc.cpp
@@ -159,7 +169,7 @@
      runtime/src/svc_am.cpp
      runtime/src/svc_set.cpp
      runtime/src/svc_misc.cpp
-@@ -101,6 +228,7 @@
+@@ -101,6 +238,7 @@
      runtime/src/hle_fs.cpp
      runtime/src/svc_account.cpp
      runtime/src/hle_ro.cpp
@@ -167,7 +177,7 @@
      runtime/src/hle_vi.cpp
      runtime/src/hle_hid.cpp
      runtime/src/hle_net.cpp
-@@ -114,6 +242,7 @@
+@@ -114,6 +252,7 @@
      runtime/src/nvn/nvn_caps.cpp
      runtime/src/nvn/nvn_renderpass.cpp
      runtime/src/nvn/nvn_gpu_busy.cpp
@@ -175,7 +185,7 @@
      runtime/src/nvn/nvn_janitor.cpp
      runtime/src/nvn/nvn_trace.cpp
      runtime/src/nvn/nvn_device.cpp
-@@ -147,6 +276,9 @@
+@@ -147,6 +286,9 @@
      runtime/src/nvn/nvn_pipeline.cpp
      runtime/src/nvn/nvn_dummy.cpp
      runtime/src/nvn/nvn_pipeline_cache.cpp
@@ -185,7 +195,7 @@
      runtime/src/nvn/nvn_upload.cpp
      runtime/src/nvn/nvn_astc.cpp
      runtime/src/nvn/nvn_spirv_patch.cpp
-@@ -185,7 +317,7 @@
+@@ -185,7 +327,7 @@
      # Our ANativeActivity_onCreate (platform_android.cpp) runs first, on the UI thread, then calls the glue's.
      set_source_files_properties("${GLUE}/android_native_app_glue.c" PROPERTIES
          COMPILE_DEFINITIONS "ANativeActivity_onCreate=glue_ANativeActivity_onCreate")
@@ -194,7 +204,7 @@
      target_compile_options(${NX_GAME} PRIVATE -fvisibility=hidden -fno-semantic-interposition -march=armv8.2-a+crypto)
      # The glue's ANativeActivity_onCreate must be exported. 16 KB page alignment: Android 15+ devices with 16 KB pages.
      target_link_options(${NX_GAME} PRIVATE -u ANativeActivity_onCreate -Wl,-z,max-page-size=16384)
-@@ -196,7 +328,7 @@
+@@ -196,7 +338,7 @@
      find_path(NX_VULKAN_INCLUDE vulkan/vulkan.h HINTS /opt/homebrew/include /usr/local/include)
      add_executable(${NX_GAME} ${NX_RUNTIME_SOURCES} runtime/src/platform_mac.cpp runtime/src/memguard_mac.cpp)
      target_include_directories(${NX_GAME} PRIVATE runtime/include runtime/src "${NX_GAME_DIR}" "${NX_VULKAN_INCLUDE}")
@@ -203,12 +213,17 @@
      target_compile_options(${NX_GAME} PRIVATE -fvisibility=hidden)
      # The executable loads near 0x1_0000_0000, below the guest ranges (0x40_0000_0000 and up). The game runs on its
      # own thread with a 64 MiB stack (platform_mac.cpp), so the main thread's stack size does not matter.
-@@ -208,19 +340,94 @@
+@@ -208,19 +350,99 @@
      find_path(NX_VULKAN_INCLUDE vulkan/vulkan.h HINTS "${NX_VULKAN_SDK}/include" /usr/include /usr/local/include)
      add_executable(${NX_GAME} ${NX_RUNTIME_SOURCES} runtime/src/platform_linux.cpp runtime/src/memguard_linux.cpp)
      target_include_directories(${NX_GAME} PRIVATE runtime/include runtime/src "${NX_GAME_DIR}" "${NX_VULKAN_INCLUDE}")
 -    target_link_libraries(${NX_GAME} PRIVATE game_main game_sdk SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
 +    target_link_libraries(${NX_GAME} PRIVATE game_main game_sdk game_subsdk0 SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
++    # The menus' AVC movies: the system libavcodec stands in for Media Foundation (native_avc_bridge.h).
++    find_package(PkgConfig REQUIRED)
++    pkg_check_modules(NX_LIBAVCODEC REQUIRED IMPORTED_TARGET libavcodec libavutil)
++    target_link_libraries(${NX_GAME} PRIVATE PkgConfig::NX_LIBAVCODEC)
++    target_compile_definitions(${NX_GAME} PRIVATE NX_AVC_FFMPEG)
      target_compile_options(${NX_GAME} PRIVATE -fvisibility=hidden -march=x86-64-v3 -ffp-contract=off)
      # The executable (PIE) loads near 0x55_5555_0000_0000, far above the guest ranges (0x40_0000_0000 and up). The
      # game runs on its own thread with a 64 MiB stack (platform_linux.cpp).
@@ -1015,7 +1030,7 @@
 +    const auto decoder=c.x[0];const bool native_nv12=uint32_t(c.x[1])==1&&uint32_t(c.x[2])==4&&uint32_t(c.x[3])==1;
 +    log("movie: compiled decoder constructor type=%u output-format=%u mode=%u",uint32_t(c.x[1]),uint32_t(c.x[2]),uint32_t(c.x[3]));
 +    call(c,target);
-+#ifdef _WIN32
++#if defined(_WIN32) || defined(NX_AVC_FFMPEG)
 +    {std::lock_guard lock(native_movie_layout_mutex);auto it=std::find(native_movie_nv12_decoders.begin(),native_movie_nv12_decoders.end(),decoder);if(native_nv12&&it==native_movie_nv12_decoders.end()){if(native_movie_nv12_decoders.size()>=64)throw std::runtime_error("native movie layout instance bound");native_movie_nv12_decoders.push_back(decoder);}else if(!native_nv12&&it!=native_movie_nv12_decoders.end())native_movie_nv12_decoders.erase(it);}
 +#endif
 +}
@@ -2242,14 +2257,12 @@
      auto it = g_vm.lower_bound(addr);
 --- /dev/null
 +++ b/runtime/src/mk8_focus_policy.cpp
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,130 @@
 +#include "native_perf.h"
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "mk8_focus_policy.h"
 +#include "platform.h"
-+#define WIN32_LEAN_AND_MEAN
-+#define NOMINMAX
-+#include <windows.h>
++#include "win_compat.h"
 +#include <atomic>
 +#include <mutex>
 +#include <shared_mutex>
@@ -2394,7 +2407,7 @@
 +}
 --- /dev/null
 +++ b/runtime/src/mk8_verified_services.cpp
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,42 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// Bridge the existing reviewed native policy into the adopted IPC transport.
 +#include "mk8_verified_services.h"
@@ -2402,9 +2415,7 @@
 +#include <nx/game.h>
 +#include <filesystem>
 +#include <fstream>
-+#define WIN32_LEAN_AND_MEAN
-+#define NOMINMAX
-+#include <windows.h>
++#include "win_compat.h"
 +namespace nx {
 +namespace {
 +native_services::AddOnProgramIdentity identity(){
@@ -2448,14 +2459,12 @@
 +namespace nx {std::shared_ptr<Service> mk8_verified_parental(const std::string& port);}
 --- /dev/null
 +++ b/runtime/src/mk8_window_controller.cpp
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,30 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "mk8_window_controller.h"
 +#include "platform.h"
 +#include "mk8_focus_policy.h"
-+#define WIN32_LEAN_AND_MEAN
-+#define NOMINMAX
-+#include <windows.h>
++#include "win_compat.h"
 +#include <algorithm>
 +namespace nx {
 +namespace {
@@ -2541,11 +2550,15 @@
 +}
 --- /dev/null
 +++ b/runtime/src/native_avc_bridge.h
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,77 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
++#if defined(_WIN32) || defined(NX_AVC_FFMPEG)
 +#ifdef _WIN32
 +#include "native_mf_avc.h"
++#else
++#include "native_ffmpeg_avc.h"
++#endif
 +#include "native_avc_sps.h"
 +#include <map>
 +#include <deque>
@@ -2553,7 +2566,11 @@
 +#include <mutex>
 +#include <optional>
 +namespace nx::native_avc {
++#ifdef _WIN32
 +inline void com_thread(){struct Apartment{HRESULT status=CoInitializeEx(nullptr,COINIT_MULTITHREADED);Apartment(){native_video::require(status,"Native AVC COM apartment");}~Apartment(){if(SUCCEEDED(status))CoUninitialize();}};static thread_local Apartment apartment;}
++#else
++inline void com_thread(){}
++#endif
 +struct Picture {native_video::Frame frame;uint32_t id=0,idr=0;};
 +struct State {
 + std::mutex mutex;uint64_t identity=0,pixels=0,pixel_capacity=0;bool failed=false,drained=false;uint32_t no_reorder=0;uint64_t next_token=0;
@@ -2564,8 +2581,10 @@
 +};
 +struct Backend {
 + std::mutex mutex;std::map<uint64_t,std::shared_ptr<State>> instances;
++#ifdef _WIN32
 + Backend(){native_video::require(MFStartup(MF_VERSION),"Native AVC MFStartup");}
 + ~Backend(){const HRESULT hr=CoInitializeEx(nullptr,COINIT_MULTITHREADED);instances.clear();MFShutdown();if(SUCCEEDED(hr))CoUninitialize();}
++#endif
 +};
 +inline Backend& backend(){static Backend value;return value;}
 +inline std::shared_ptr<State> find(uint64_t identity){auto& host=backend();std::lock_guard lock(host.mutex);auto it=host.instances.find(identity);if(it==host.instances.end())throw std::invalid_argument("Unowned native AVC instance");return it->second;}
@@ -7283,14 +7302,13 @@
 +}
 --- /dev/null
 +++ b/runtime/src/native_readonly_storage.h
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,27 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
 +#include "romfs_image.h"
 +#include <array>
 +#include <memory>
-+#include <windows.h>
-+#include <bcrypt.h>
++#include "win_compat.h"
 +namespace nx {
 +class NativeReadonlyStorage {
 +    std::shared_ptr<RomfsImage> image_;uint64_t size_{};
@@ -9744,7 +9762,7 @@
          std::memset(u.ptr, 0, padded);
 --- a/runtime/src/nvn/nvn_device.cpp
 +++ b/runtime/src/nvn/nvn_device.cpp
-@@ -1,129 +1,134 @@
+@@ -1,129 +1,138 @@
 -// NVN device (docs/NVN.md, phases N2-N3). Values come from what the game checks and from the SDK's own NVN driver
 -// (recompiled in sdk; NX_NVN_REAL=1 records where each of its procs lives, see nvn_trace.cpp).
 -#include <map>
@@ -9756,9 +9774,7 @@
 +#include "native_counters.h"
 +#include "native_memory_epoch.h"
 +#include <cstdlib>
-+#define WIN32_LEAN_AND_MEAN
-+#define NOMINMAX
-+#include <windows.h>
++#include "win_compat.h"
 +#include <algorithm>
 +#include <stdexcept>
 +namespace nx::nvn {
@@ -9776,10 +9792,16 @@
 +struct SpanBounds{uint64_t begin=0,end=0;};
 +bool uncached_span_valid(uint64_t address,uint64_t bytes,uint32_t permissions,SpanBounds* bounds=nullptr){
 + if(!address||address>=(1ull<<39)||bytes>(1ull<<39)-address)return false;
-+ for(uint64_t cursor=address;cursor<address+bytes;){auto v=vm_query(cursor);if(cursor<v.addr||cursor-v.addr>=v.size||(v.perm&permissions)!=permissions)return false;MEMORY_BASIC_INFORMATION info{};if(!VirtualQuery(reinterpret_cast<void*>(cursor),&info,sizeof(info))||info.State!=MEM_COMMIT||(info.Protect&(PAGE_GUARD|PAGE_NOACCESS)))return false;
++ for(uint64_t cursor=address;cursor<address+bytes;){auto v=vm_query(cursor);if(cursor<v.addr||cursor-v.addr>=v.size||(v.perm&permissions)!=permissions)return false;
++#ifndef _WIN32
++  // Outside Windows the guest map is the only record of these ranges (they are mapped with the permissions it lists).
++  const auto end=v.addr+v.size;if(bounds&&cursor==address)*bounds={v.addr,end};cursor=end;continue;
++#else
++  MEMORY_BASIC_INFORMATION info{};if(!VirtualQuery(reinterpret_cast<void*>(cursor),&info,sizeof(info))||info.State!=MEM_COMMIT||(info.Protect&(PAGE_GUARD|PAGE_NOACCESS)))return false;
 +  if((permissions&2)&&!(info.Protect&(PAGE_READWRITE|PAGE_WRITECOPY|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY)))return false;
 +  const auto end=std::min<uint64_t>(v.addr+v.size,reinterpret_cast<uint64_t>(info.BaseAddress)+info.RegionSize);if(end<=cursor)return false;
 +  if(bounds&&cursor==address)*bounds={std::max<uint64_t>(v.addr,reinterpret_cast<uint64_t>(info.BaseAddress)),end};
++#endif
 +  cursor=std::min(end,address+bytes);
 + }return true;
 +}
@@ -16793,7 +16815,7 @@
  
 --- a/runtime/src/svc_am.cpp
 +++ b/runtime/src/svc_am.cpp
-@@ -1,9 +1,18 @@
+@@ -1,9 +1,17 @@
  // am services (appletOE): application proxy, focus/operation-mode state, launch parameters.
  #include <cstdlib>
 +#include <algorithm>
@@ -16807,12 +16829,11 @@
  #include "language.h"
 +#include "native_control_metadata.h"
 +#include <fstream>
-+#include <windows.h>
-+#include <bcrypt.h>
++#include "win_compat.h"
  
  namespace nx {
  
-@@ -15,13 +24,15 @@
+@@ -15,13 +23,15 @@
  constexpr uint32_t kMsgPerformanceModeChanged = 31;
  
  struct AppletState {
@@ -16829,7 +16850,7 @@
  }
  
  uint32_t event_handle(std::shared_ptr<EventState> st) {
-@@ -39,12 +50,13 @@
+@@ -39,12 +49,13 @@
  std::shared_ptr<Service> common_state_getter() {
      return svc("ICommonStateGetter", [](Service& s) {
          s.cmds[0] = [](IpcCtx& c) {  // GetEventHandle
@@ -16845,7 +16866,7 @@
              if (a.messages.empty()) {
                  a.message_event->signaled = false;
                  return kAmNoMessage;
-@@ -58,7 +70,7 @@
+@@ -58,7 +69,7 @@
          static const bool handheld = std::getenv("NX_HANDHELD") != nullptr;
          s.cmds[5] = [](IpcCtx& c) { c.push<uint8_t>(handheld ? 0 : 1); return 0u; };   // GetOperationMode
          s.cmds[6] = [](IpcCtx& c) { c.push<uint32_t>(handheld ? 0 : 1); return 0u; };  // GetPerformanceMode
@@ -16854,7 +16875,7 @@
          // SetCpuBoostMode(CpuBoostMode): Wonder asks for the boost around every load. A PC has no clock to raise, so
          // the request is taken and dropped (no output). Same answer as the generic stub, without its log line.
          s.cmds[66] = [](IpcCtx&) { return 0u; };
-@@ -84,8 +96,17 @@
+@@ -84,8 +95,17 @@
  
  std::shared_ptr<Service> self_controller() {
      return svc("ISelfController", [](Service& s) {
@@ -16873,7 +16894,7 @@
          s.cmds[62] = [](IpcCtx&) { return 0u; };                            // SetIdleTimeDetectionExtension
          for (uint32_t cmd : {19u, 50u, 71u, 110u})                           // AccumulatedSuspendedTickChangedEvent etc.
              s.cmds[cmd] = [](IpcCtx& c) {
-@@ -95,11 +116,7 @@
+@@ -95,11 +115,7 @@
      });
  }
  
@@ -16886,7 +16907,7 @@
  
  std::shared_ptr<Service> application_functions() {
      return svc("IApplicationFunctions", [](Service& s) {
-@@ -118,6 +135,30 @@
+@@ -118,6 +134,30 @@
              log("am: desired language = %s", tag);
              c.push<uint64_t>(code);
              return 0u;
@@ -16919,26 +16940,28 @@
          s.cmds[50] = [](IpcCtx& c) {                                     // GetPseudoDeviceId
 --- a/runtime/src/svc_misc.cpp
 +++ b/runtime/src/svc_misc.cpp
-@@ -1,6 +1,18 @@
+@@ -1,6 +1,20 @@
 +#include "native_mii/random.h"
  // Small services that only need to answer "yes, fine": parental controls, add-on content, logging, power.
  #include <cstdlib>
 +#include <array>
 +#include <mutex>
-+#include <windows.h>
++#include "win_compat.h"
++#ifndef _WIN32
++#include <fcntl.h>
++#endif
 +#include <atomic>
 +#include <chrono>
 +#include "platform.h"
  #include "ipc.h"
 +#include "native_readonly_storage.h"
 +#include "native_font_bundle.h"
-+#include <bcrypt.h>
 +#include "nvn/native_guest_span.h"
 +#include "mk8_verified_services.h"
  
  namespace nx {
  
-@@ -24,10 +36,285 @@
+@@ -24,10 +38,297 @@
      s.cmds[1] = [](IpcCtx& c) { c.push_object(parental_control()); return 0u; };  // CreateServiceWithoutInitialize
  }
  
@@ -16971,8 +16994,14 @@
 +    auto load=[state]{
 +        if(state->memory)return;
 +        const char* path=std::getenv("NX_FONT_BUNDLE"),*expected=std::getenv("NX_FONT_BUNDLE_SHA256");if(!path||!expected||std::strlen(expected)!=64)fatal("native shared fonts require a pinned local bundle");
++#ifdef _WIN32
 +        FILE* file=_wfsopen(std::filesystem::u8path(path).c_str(),L"rb",_SH_DENYWR);if(!file)fatal("native shared font bundle unavailable");
-+        _fseeki64(file,0,SEEK_END);auto length=_ftelli64(file);_fseeki64(file,0,SEEK_SET);if(length<0x100||length>0x1100100){fclose(file);fatal("native shared font bundle size");}
++        _fseeki64(file,0,SEEK_END);auto length=_ftelli64(file);_fseeki64(file,0,SEEK_SET);
++#else
++        FILE* file=std::fopen(path,"rb");if(!file)fatal("native shared font bundle unavailable");
++        fseeko(file,0,SEEK_END);auto length=ftello(file);fseeko(file,0,SEEK_SET);
++#endif
++        if(length<0x100||length>0x1100100){fclose(file);fatal("native shared font bundle size");}
 +        std::vector<uint8_t> bytes(static_cast<size_t>(length));bool read=fread(bytes.data(),1,bytes.size(),file)==bytes.size();fclose(file);if(!read)fatal("native shared font bundle read");
 +        BCRYPT_ALG_HANDLE algorithm=nullptr;std::array<uint8_t,32> digest{};if(BCryptOpenAlgorithmProvider(&algorithm,BCRYPT_SHA256_ALGORITHM,nullptr,0)<0)fatal("native font hash provider");auto hashed=BCryptHash(algorithm,nullptr,0,bytes.data(),ULONG(bytes.size()),digest.data(),ULONG(digest.size()));auto closed=BCryptCloseAlgorithmProvider(algorithm,0);if(hashed<0||closed<0)fatal("native font hash");const char* hex="0123456789abcdef";std::string actual;for(auto value:digest){actual+=hex[value>>4];actual+=hex[value&15];}if(actual!=expected)fatal("native font bundle identity mismatch");
 +        state->layout=native_font_layout(bytes);state->memory=make_shared_memory("native shared fonts",0x1100000);std::memcpy(reinterpret_cast<void*>(state->memory->host),bytes.data()+0x100,state->layout.memory_size);log("pl: native shared fonts loaded regions=%u",state->layout.count);
@@ -17082,8 +17111,14 @@
 +            std::vector<uint8_t> record;const uint32_t magic=0x3152504e;auto append=[&](const void* data,size_t bytes){const auto* first=static_cast<const uint8_t*>(data);record.insert(record.end(),first,first+bytes);};
 +            append(&magic,4);append(&command,4);append(&a.size,8);append(&x.size,8);if(a.size)append(reinterpret_cast<const void*>(a.addr),size_t(a.size));if(x.size)append(reinterpret_cast<const void*>(x.addr),size_t(x.size));
 +            static std::atomic<uint64_t> sequence{0};const auto directory=std::filesystem::u8path(plat::data_root())/"user"/"play-reports";std::error_code error;std::filesystem::create_directories(directory,error);if(error)return 0xe401u;
-+            const auto path=directory/(std::to_string(GetCurrentProcessId())+"-"+std::to_string(++sequence)+".bin");HANDLE file=CreateFileW(path.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);if(file==INVALID_HANDLE_VALUE)return 0xe401u;
++            const auto path=directory/(std::to_string(GetCurrentProcessId())+"-"+std::to_string(++sequence)+".bin");
++#ifdef _WIN32
++            HANDLE file=CreateFileW(path.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);if(file==INVALID_HANDLE_VALUE)return 0xe401u;
 +            DWORD written=0;const bool good=WriteFile(file,record.data(),DWORD(record.size()),&written,nullptr)&&written==record.size()&&FlushFileBuffers(file);const bool closed=CloseHandle(file);if(!good||!closed)return 0xe401u;
++#else
++            const int file=::open(path.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0644);if(file<0)return 0xe401u;
++            const bool good=::write(file,record.data(),record.size())==ssize_t(record.size())&&::fsync(file)==0;const bool closed=::close(file)==0;if(!good||!closed)return 0xe401u;
++#endif
 +            log("prepo: native local report saved command=%u bytes=%llu",command,static_cast<unsigned long long>(record.size()));return 0u;
 +        };
 +    });
@@ -17228,7 +17263,7 @@
  
  ServiceRegistrar r_lm("lm", [] {
      return make("lm", [](Service& s) {
-@@ -35,9 +322,17 @@
+@@ -35,9 +336,17 @@
      });
  });
  
@@ -17517,7 +17552,7 @@
 +} // namespace native
 --- /dev/null
 +++ b/runtime/src/verified_services/services/addon_content.cpp
-@@ -0,0 +1,152 @@
+@@ -0,0 +1,151 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// Semantic sources: pinned native AOC research, addon_content_manager.cpp,
 +// common_funcs.h and program_metadata.h. No Core/provider implementation imported.
@@ -17526,8 +17561,7 @@
 +#include <atomic>
 +#include <limits>
 +#include <stdexcept>
-+#include <windows.h>
-+#include <bcrypt.h>
++#include "win_compat.h"
 +namespace native_services {
 +namespace {
 +uint64_t Little(std::span<const uint8_t> bytes,size_t at,size_t size) {
@@ -18144,16 +18178,14 @@
 +} // namespace native_services
 --- /dev/null
 +++ b/runtime/src/vi_state.cpp
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,23 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "vi_state.h"
 +#include "platform.h"
 +#include <nx/runtime.h>
 +#include <mutex>
 +#include <stdexcept>
-+#define WIN32_LEAN_AND_MEAN
-+#define NOMINMAX
-+#include <windows.h>
++#include "win_compat.h"
 +namespace nx::native_vi {
 +namespace {
 +std::mutex lock;bool initialized=false;uint64_t display{},layer{},generation{};HWND window{};uint32_t mode{};
@@ -18184,13 +18216,11 @@
 +}
 --- /dev/null
 +++ b/tests/focus_policy_test.cpp
-@@ -0,0 +1,141 @@
+@@ -0,0 +1,139 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "mk8_focus_policy.h"
 +#include "platform.h"
-+#define WIN32_LEAN_AND_MEAN
-+#define NOMINMAX
-+#include <windows.h>
++#include "win_compat.h"
 +#include <atomic>
 +#include <thread>
 +#include <iostream>
@@ -23721,7 +23751,7 @@
 +}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
 --- /dev/null
 +++ b/tests/verified_parental_test.cpp
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,36 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "mk8_verified_services.h"
 +#include "verified_services/services/addon_content.h"
@@ -23730,6 +23760,7 @@
 +#include <fstream>
 +#include <iostream>
 +#include <stdexcept>
++#include "win_compat.h"
 +namespace nx {
 +const game::Info game::kInfo={"test","test",7,"test","."};
 +void log(const char*,...){}[[noreturn]]void fatal(const char*,...){throw std::runtime_error("fatal");}
@@ -23759,7 +23790,7 @@
 +}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
 --- /dev/null
 +++ b/tests/vi_state_test.cpp
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,23 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "vi_state.h"
 +#include "platform.h"
@@ -23767,9 +23798,7 @@
 +#include <array>
 +#include <iostream>
 +#include <stdexcept>
-+#define WIN32_LEAN_AND_MEAN
-+#define NOMINMAX
-+#include <windows.h>
++#include "win_compat.h"
 +namespace {HWND window{};alignas(16)std::array<uint8_t,512> backing{};size_t cursor=0;}
 +namespace nx {uint64_t kernel_alloc(uint64_t n,uint64_t a){cursor=(cursor+a-1)&~size_t(a-1);if(n>backing.size()-cursor)throw std::runtime_error("test extent");auto out=reinterpret_cast<uint64_t>(backing.data()+cursor);cursor+=size_t(n);return out;}}
 +namespace nx::plat {void* create_window(){return window;}uint64_t window_generation(){return 1;}}
@@ -23787,13 +23816,11 @@
 +}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
 --- /dev/null
 +++ b/tests/window_controller_test.cpp
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,21 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "mk8_window_controller.h"
 +#include "platform.h"
-+#define WIN32_LEAN_AND_MEAN
-+#define NOMINMAX
-+#include <windows.h>
++#include "win_compat.h"
 +#include <iostream>
 +#include <stdexcept>
 +namespace {HWND current{};uint64_t generation=1;}
@@ -23914,3 +23941,212 @@
  
      const uint64_t before = memory_footprint();
      check(before > 0, "footprint readable");
+--- /dev/null
++++ b/runtime/src/native_ffmpeg_avc.h
+@@ -0,0 +1,81 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// The AVC decoder behind native_avc_bridge.h outside Windows: the system's libavcodec, with the same interface as the
++// Media Foundation decoder (native_mf_avc.h). Frames come out at the SPS's macroblock-aligned size (cropping is left
++// to the game, as on Windows), as NV12, each with the timestamp of the packet it came from.
++#pragma once
++extern "C" {
++#include <libavcodec/avcodec.h>
++#include <libavutil/frame.h>
++#include <libavutil/pixfmt.h>
++}
++#include <cstdint>
++#include <cstring>
++#include <span>
++#include <stdexcept>
++#include <string>
++#include <vector>
++namespace native_video {
++struct Frame {uint32_t width=0,height=0;int64_t timestamp=0;std::vector<uint8_t> nv12;};
++// Calls are serialized by the owner.
++class AvcDecoder {
++    AVCodecContext* context_=nullptr;AVPacket* packet_=nullptr;AVFrame* frame_=nullptr;uint32_t width_,height_;bool draining_=false;
++    static void require(int status,const char* op){
++        if(status<0){char text[128]{};av_strerror(status,text,sizeof text);throw std::runtime_error(std::string(op)+": "+text);}
++    }
++    void receive(std::vector<Frame>& out){
++        for(;;){
++            const int status=avcodec_receive_frame(context_,frame_);
++            if(status==AVERROR(EAGAIN)||status==AVERROR_EOF)return;
++            require(status,"avcodec_receive_frame");
++            if(uint32_t(frame_->width)!=width_||uint32_t(frame_->height)!=height_){av_frame_unref(frame_);throw std::runtime_error("Unexpected decoder dimensions");}
++            if(frame_->format!=AV_PIX_FMT_YUV420P&&frame_->format!=AV_PIX_FMT_YUVJ420P){av_frame_unref(frame_);throw std::runtime_error("Unexpected decoder pixel format");}
++            Frame f;f.width=width_;f.height=height_;f.timestamp=frame_->pts!=AV_NOPTS_VALUE?frame_->pts:frame_->best_effort_timestamp;
++            f.nv12.resize(uint64_t(width_)*height_*3/2);
++            uint8_t* luma=f.nv12.data();
++            for(uint32_t y=0;y<height_;++y)std::memcpy(luma+size_t(y)*width_,frame_->data[0]+size_t(y)*frame_->linesize[0],width_);
++            uint8_t* chroma=luma+size_t(width_)*height_;
++            for(uint32_t y=0;y<height_/2;++y){
++                const uint8_t* u=frame_->data[1]+size_t(y)*frame_->linesize[1];const uint8_t* v=frame_->data[2]+size_t(y)*frame_->linesize[2];
++                uint8_t* row=chroma+size_t(y)*width_;
++                for(uint32_t x=0;x<width_/2;++x){row[2*x]=u[x];row[2*x+1]=v[x];}
++            }
++            av_frame_unref(frame_);
++            out.push_back(std::move(f));
++        }
++    }
++public:
++    AvcDecoder(uint32_t width,uint32_t height):width_(width),height_(height){
++        if(!width||!height||width>4096||height>4096||width%16||height%16)throw std::invalid_argument("Native AVC dimensions");
++        const AVCodec* codec=avcodec_find_decoder(AV_CODEC_ID_H264);if(!codec)throw std::runtime_error("libavcodec has no H.264 decoder");
++        context_=avcodec_alloc_context3(codec);packet_=av_packet_alloc();frame_=av_frame_alloc();
++        if(!context_||!packet_||!frame_){this->~AvcDecoder();throw std::runtime_error("libavcodec allocation");}
++        context_->apply_cropping=0;  // keep the macroblock-aligned picture, as the Media Foundation path does
++        context_->thread_count=1;
++        context_->flags|=AV_CODEC_FLAG_LOW_DELAY;
++        context_->pkt_timebase=AVRational{1,10000000};
++        const int status=avcodec_open2(context_,codec,nullptr);
++        if(status<0){this->~AvcDecoder();require(status,"avcodec_open2");}
++    }
++    AvcDecoder(const AvcDecoder&)=delete;AvcDecoder& operator=(const AvcDecoder&)=delete;
++    ~AvcDecoder(){av_frame_free(&frame_);av_packet_free(&packet_);avcodec_free_context(&context_);}
++    // One access unit in Annex B form; returns the pictures that became ready.
++    std::vector<Frame> push(std::span<const uint8_t> bytes,int64_t timestamp){
++        if(draining_)throw std::logic_error("Native AVC input after drain");
++        std::vector<Frame> out;
++        require(av_new_packet(packet_,int(bytes.size())),"av_new_packet");
++        std::memcpy(packet_->data,bytes.data(),bytes.size());packet_->pts=packet_->dts=timestamp;
++        int status=avcodec_send_packet(context_,packet_);
++        if(status==AVERROR(EAGAIN)){receive(out);status=avcodec_send_packet(context_,packet_);}
++        av_packet_unref(packet_);
++        require(status,"avcodec_send_packet");
++        receive(out);
++        return out;
++    }
++    std::vector<Frame> drain(){
++        std::vector<Frame> out;
++        if(!draining_){draining_=true;require(avcodec_send_packet(context_,nullptr),"avcodec_send_packet (drain)");}
++        receive(out);
++        return out;
++    }
++};
++}
+--- /dev/null
++++ b/runtime/src/win_compat.h
+@@ -0,0 +1,122 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// The few Win32 calls the MK8D runtime files use, so they also build on Linux and macOS. On Windows this is just
++// <windows.h> and <bcrypt.h>. Elsewhere: the process owns its only window (SDL), so the ownership checks reduce to a
++// non-null handle; timers use the monotonic clock; SHA-256 is computed here (every caller compares the result with a
++// pinned digest, so a wrong hash stops at boot) and random bytes come from the OS.
++#pragma once
++#ifdef _WIN32
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#include <bcrypt.h>
++#else
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <ctime>
++#include <sys/random.h>
++#include <unistd.h>
++
++using HWND = void*;
++using DWORD = uint32_t;
++using ULONG = uint32_t;
++using UCHAR = uint8_t;
++using PUCHAR = uint8_t*;
++using NTSTATUS = int32_t;
++union LARGE_INTEGER { int64_t QuadPart; };
++
++inline DWORD GetCurrentProcessId() { return DWORD(getpid()); }
++inline bool IsWindow(HWND window) { return window != nullptr; }
++inline bool IsWindowVisible(HWND window) { return window != nullptr; }
++inline bool IsIconic(HWND) { return false; }
++inline DWORD GetWindowThreadProcessId(HWND window, DWORD* process) {
++    if (!window) return 0;
++    if (process) *process = GetCurrentProcessId();
++    return 1;
++}
++inline bool QueryPerformanceFrequency(LARGE_INTEGER* f) { f->QuadPart = 1000000000; return true; }
++inline bool QueryPerformanceCounter(LARGE_INTEGER* c) {
++    timespec t{};
++    clock_gettime(CLOCK_MONOTONIC, &t);
++    c->QuadPart = int64_t(t.tv_sec) * 1000000000 + t.tv_nsec;
++    return true;
++}
++inline void Sleep(DWORD ms) { usleep(useconds_t(ms) * 1000); }
++inline int _putenv_s(const char* name, const char* value) {
++    return *value ? setenv(name, value, 1) : unsetenv(name);
++}
++
++using BCRYPT_ALG_HANDLE = void*;
++#define BCRYPT_SHA256_ALGORITHM "SHA256"
++#define BCRYPT_USE_SYSTEM_PREFERRED_RNG 2u
++namespace nx::win_compat {
++inline void sha256(const uint8_t* data, size_t size, uint8_t out[32]) {
++    static constexpr uint32_t k[64] = {
++        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
++        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
++        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
++        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
++        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
++        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
++        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
++        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
++    uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
++    auto rotr = [](uint32_t x, int n) { return (x >> n) | (x << (32 - n)); };
++    auto block = [&](const uint8_t* p) {
++        uint32_t w[64];
++        for (int i = 0; i < 16; ++i)
++            w[i] = uint32_t(p[4 * i]) << 24 | uint32_t(p[4 * i + 1]) << 16 | uint32_t(p[4 * i + 2]) << 8 | p[4 * i + 3];
++        for (int i = 16; i < 64; ++i) {
++            const uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
++            const uint32_t s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
++            w[i] = w[i - 16] + s0 + w[i - 7] + s1;
++        }
++        uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
++        for (int i = 0; i < 64; ++i) {
++            const uint32_t t1 = hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + k[i] + w[i];
++            const uint32_t t2 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
++            hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
++        }
++        h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
++    };
++    size_t full = size / 64;
++    for (size_t i = 0; i < full; ++i) block(data + 64 * i);
++    uint8_t tail[128] = {};
++    const size_t rest = size % 64;
++    if (rest) std::memcpy(tail, data + 64 * full, rest);
++    tail[rest] = 0x80;
++    const size_t tail_size = rest < 56 ? 64 : 128;
++    const uint64_t bits = uint64_t(size) * 8;
++    for (int i = 0; i < 8; ++i) tail[tail_size - 1 - i] = uint8_t(bits >> (8 * i));
++    block(tail);
++    if (tail_size == 128) block(tail + 64);
++    for (int i = 0; i < 8; ++i)
++        for (int j = 0; j < 4; ++j) out[4 * i + j] = uint8_t(h[i] >> (24 - 8 * j));
++}
++}  // namespace nx::win_compat
++inline NTSTATUS BCryptOpenAlgorithmProvider(BCRYPT_ALG_HANDLE* algorithm, const char* id, const void*, ULONG) {
++    if (std::strcmp(id, BCRYPT_SHA256_ALGORITHM) != 0) return -1;
++    static int sha256_provider;
++    *algorithm = &sha256_provider;
++    return 0;
++}
++inline NTSTATUS BCryptCloseAlgorithmProvider(BCRYPT_ALG_HANDLE, ULONG) { return 0; }
++inline NTSTATUS BCryptHash(BCRYPT_ALG_HANDLE algorithm, const void*, ULONG, const uint8_t* input, ULONG input_size,
++                           uint8_t* output, ULONG output_size) {
++    if (!algorithm || output_size != 32) return -1;
++    nx::win_compat::sha256(input, input_size, output);
++    return 0;
++}
++inline NTSTATUS BCryptGenRandom(BCRYPT_ALG_HANDLE, uint8_t* buffer, ULONG size, ULONG) {
++    for (ULONG done = 0; done < size;) {
++        const ssize_t n = getrandom(buffer + done, size - done, 0);
++        if (n <= 0) return -1;
++        done += ULONG(n);
++    }
++    return 0;
++}
++#endif

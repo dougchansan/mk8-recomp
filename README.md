@@ -77,8 +77,9 @@ The 0.1.0 release test, on Windows 11 with a Ryzen 9 9950X3D and a Radeon RX 907
 
 Known issues:
 - **Integrated GPUs:** only this one integrated GPU and driver were tested, with one race each.
-- **Vulkan glue:** the release test reused previously generated `vk_gen.h/.cpp`; the `--vulkan-registry` step that regenerates them from `vk.xml` was not run.
-- **Not tested:** Windows 10, Linux, NVIDIA and Intel GPUs, physical controllers in this build, and courses beyond the Mushroom Cup.
+- **Vulkan glue:** the release test reused previously generated `vk_gen.h/.cpp`. Regenerating them from the `vk.xml` of Vulkan-Headers 1.4.345 (on `main` after 0.1.1) gives byte-identical files.
+- **Linux (on `main` after 0.1.1):** the 0.1.1 tag does not build on Linux. On `main` the recipe builds there with SDL3 and the system libavcodec, which decodes the menus' H.264 movies in place of Media Foundation. On Ubuntu 24.04 with a Ryzen 9 5900X and an RTX 3090 (NVIDIA 580.159.03), the Linux tests pass (37) and a Grand Prix race reaches the results table at 51.9 FPS (median 17.5 ms per frame). Translating the game's GPU commands is CPU-bound on that processor. That run used a virtual X display with muted audio and scripted keyboard input.
+- **Not tested:** Windows 10, Intel GPUs, NVIDIA on Windows, Wayland, physical controllers in this build, and courses beyond the Mushroom Cup.
 
 Progress and measurements: [native runtime progress](docs/native-runtime-progress.md). Older revision notes: [native runtime history](docs/native-runtime-history.md).
 

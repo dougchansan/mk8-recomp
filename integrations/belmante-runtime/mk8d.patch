@@ -7693,7 +7693,7 @@
 +}
 --- /dev/null
 +++ b/runtime/src/nvn/native_counters.cpp
-@@ -0,0 +1,466 @@
+@@ -0,0 +1,478 @@
 +#include "native_perf.h"
 +#include "native_measurement.h"
 +// SPDX-License-Identifier: GPL-3.0-or-later
@@ -7709,6 +7709,8 @@
 +#include <array>
 +#include <vector>
 +#include <cstring>
++#include <numeric>
++#include <cstdlib>
 +#include <stdexcept>
 +
 +namespace nx::nvn {
@@ -7783,6 +7785,12 @@
 +    if(vk_queue_family()>=count||families[vk_queue_family()].timestampValidBits!=64)
 +        throw std::runtime_error("native counter clock profile requires 64 timestamp bits");
 +    counters.ratio=native_counter_ratio(properties.limits.timestampPeriod);
++    // NX_GPU_TIME_SCALE=N: the game's GPU clock runs N times slower (timestamps and the current GPU time alike). The
++    // game times its GPU work with these and lowers its render resolution when a frame looks long.
++    if(const char* e=std::getenv("NX_GPU_TIME_SCALE"))if(const uint64_t n=std::strtoull(e,nullptr,10);n>1){
++        counters.ratio.denominator*=n;const uint64_t g=std::gcd(counters.ratio.numerator,counters.ratio.denominator);
++        counters.ratio.numerator/=g;counters.ratio.denominator/=g;
++        log("native counters: GPU time scaled down %llu times (NX_GPU_TIME_SCALE)",(unsigned long long)n);}
 +    counters.sum=kernel(native_counter_sum_spv,sizeof(native_counter_sum_spv),2,4);
 +    counters.clock=kernel(native_counter_clock_spv,sizeof(native_counter_clock_spv),1,16);
 +    // Prefix0..16 remains the accumulator/predicate ABI. GPU-only query data
@@ -7951,6 +7959,10 @@
 +    auto& slot=counters.slots[index];if(!slot.host_count)return;
 +    if(slot.host_part>=8)throw std::runtime_error("native counter retirement part index");
 +    const uint32_t required=(1u<<(slot.host_part+1))-1;
++    // NX_COUNTER_DEFER: a later submit may have reset the samples before this one retired. Its counts are from before
++    // that reset and belong to no total now.
++    static const bool deferred=[]{const char* e=std::getenv("NX_COUNTER_DEFER");return e&&e[0]=='1';}();
++    if(deferred&&slot.samples&&slot.host_epoch!=counters.reset_epoch&&(queued_parts&required)==required){slot.host_count=0;return;}
 +    if(!slot.samples||slot.host_epoch!=counters.reset_epoch||(queued_parts&required)!=required)
 +        throw std::runtime_error("native counter retirement ownership mismatch");
 +    // Called after the existing full slot fence and before any query-pool reset.
@@ -8027,7 +8039,7 @@
 +    pool(command,slot.timestamps,VK_QUERY_TYPE_TIMESTAMP);
 +    if(slot.next_timestamp>=query_count)throw std::runtime_error("native timestamp query capacity exceeded");
 +    phase(2);
-+    const auto result=replay::written_bind(command,destination,16,16);
++    const auto result=replay::written_report_bind(command,destination,16,16);
 +    phase(3);
 +    const VkDescriptorBufferInfo record{result.buffer,result.offset,16};
 +    if(type==1){const VkDescriptorBufferInfo total{counters.total,0,8};barrier(command,total,VK_ACCESS_MEMORY_WRITE_BIT,VK_ACCESS_TRANSFER_READ_BIT);
@@ -10483,6 +10495,14 @@
      // Command-buffer rasterizer state (nvn_raster.cpp), per face 0 front, 1 back. NVN's defaults: masks 0xFF, ref 0.
      uint8_t stencil_ref[2] = {0, 0}, stencil_compare_mask[2] = {0xFF, 0xFF}, stencil_write_mask[2] = {0xFF, 0xFF};
      float bias_factor = 0, bias_units = 0, bias_clamp = 0;  // SetPolygonOffsetClamp
+@@ -88,6 +91,7 @@
+ bool written_separate();  // NX_COMPUTE_SEPARATE=1: a copy per binding, as before
+ // A dispatch's storage binding it writes: the range's copy (made, reused or merged), kAlign aligned.
+ Upload written_bind(VkCommandBuffer cb, const uint8_t* p, uint64_t size, uint64_t padded);
++Upload written_report_bind(VkCommandBuffer cb, const uint8_t* p, uint64_t size, uint64_t padded);  // a counter report's record
+ // Bytes read by later work: the written copy when [p, p + size) meets one (may end the render pass), else false.
+ bool written_read(VkCommandBuffer cb, const uint8_t* p, uint64_t size, uint64_t padded, uint64_t align, Upload& out);
+ Upload read_upload(VkCommandBuffer cb, const uint8_t* p, uint64_t size, uint64_t padded, uint64_t align);  // or dedup
 --- a/runtime/src/nvn/nvn_draw_trace.cpp
 +++ b/runtime/src/nvn/nvn_draw_trace.cpp
 @@ -91,7 +91,9 @@
@@ -10762,7 +10782,15 @@
  VkQueue vk_queue();                // nvn_vk.cpp
  std::recursive_mutex& gpu_lock();  // nvn_vk.cpp
  
-@@ -95,6 +98,12 @@
+@@ -74,6 +77,7 @@
+     std::vector<WriteBack> write_backs;
+     bool replay = false;  // a submit's replay (not a present)
+     uint64_t binds_at_split = 0;  // replay::written_bind_count() at the split
++    uint64_t report_binds_at_split = 0;  // replay::written_report_bind_count() at the split
+     uint64_t begin_ns = 0;
+ };
+ 
+@@ -95,6 +99,12 @@
  // A command pool per slot, reset whole when the slot is taken again (PHASE3.md C2): resetting each part's command
  // buffer was 6-9% of the replay thread on Adreno (it frees the driver's per-pass objects). NX_CB_RESET=1: as before.
  bool g_slot_pools = false;
@@ -10775,7 +10803,7 @@
  uint64_t g_chunk_draws = 0;           // NX_SUBMIT_CHUNK_DRAWS (frame_init); 0: no chunks
  bool g_chunking = false;              // this submit is chunked (frame_plan_split)
  uint64_t g_chunk_from = UINT64_MAX;   // the draw count at the last part's start (UINT64_MAX: the next call's)
-@@ -134,14 +143,15 @@
+@@ -134,14 +144,15 @@
  std::map<ReuseKey, std::pair<uint64_t, std::shared_ptr<GpuImage>>> g_reusable;  // key -> (kept at, image)
  uint64_t g_reuse_clock = 0, g_reused = 0;
  
@@ -10793,7 +10821,7 @@
  }
  
  // Compute results to guest memory: after the fence of the part that holds the submit's dispatches.
-@@ -170,14 +180,16 @@
+@@ -170,14 +181,16 @@
          if (g_slots[k].serial && (!s || g_slots[k].serial < s->serial)) s = &g_slots[k];
      if (!s) return false;
      VkFence fences[kMaxParts];
@@ -10812,7 +10840,7 @@
              if (s->descriptors_used) p_vkResetDescriptorPool(vk_device(), s->descriptors, 0);
              s->pool_used = s->descriptors_used = false;
              s->reset_done.store(true, std::memory_order_release);
-@@ -284,10 +296,12 @@
+@@ -284,10 +297,12 @@
  // buffer: the next pass on their targets takes them as load operations), queues it, and begins the next one.
  VkCommandBuffer next_part(Slot& s) {
      pass_end_only(s.cbs[s.part], 0);
@@ -10825,7 +10853,7 @@
      if (s.ok) gpu_busy_part_begin(uint32_t(&s - g_slots), s.part, s.cbs[s.part]);
      if (!s.ok) log("nvn/vk: a part of a submit could not begin: it is lost");
      g_chunk_from = UINT64_MAX;
-@@ -370,11 +384,12 @@
+@@ -370,11 +385,12 @@
      Slot& s = g_slots[g_next];
      if (s.serial) retire_through(s.serial);
      janitor_wait(s.reset_done);
@@ -10839,7 +10867,7 @@
      s.begin_ns = plat::monotonic_ns();
      g_plan_dispatches = g_seen_dispatches = 0;
      g_chunking = false;
-@@ -383,6 +398,7 @@
+@@ -383,6 +399,7 @@
          return VK_NULL_HANDLE;
      }
      g_current = &s;
@@ -10847,7 +10875,15 @@
      gpu_busy_part_begin(uint32_t(&s - g_slots), 0, s.cbs[0]);  // NX_GPU_PROFILE=3
      return s.cbs[0];
  }
-@@ -423,9 +439,12 @@
+@@ -409,6 +426,7 @@
+         return frame_cb(cb);
+     s->split_part = int(s->part);
+     s->binds_at_split = replay::written_bind_count();
++    s->report_binds_at_split = replay::written_report_bind_count();
+     g_stats.splits++, g_stats.first_ns += plat::monotonic_ns() - s->begin_ns;
+     VkCommandBuffer next = next_part(*s);
+     if (!(s->queued >> s->split_part & 1))
+@@ -423,9 +441,12 @@
      if (g_chunk_from == UINT64_MAX) g_chunk_from = draws;
      uint64_t since = draws - g_chunk_from;
      if (since < g_chunk_draws || (pass_open && since < 2 * g_chunk_draws)) return cb;
@@ -10861,7 +10897,7 @@
  
  VkCommandBuffer frame_after_dispatch(VkCommandBuffer cb) {
      if (!g_plan_dispatches || ++g_seen_dispatches != g_plan_dispatches) return frame_cb(cb);
-@@ -450,6 +469,14 @@
+@@ -450,6 +471,17 @@
  void frame_submit(VkSemaphore wait, VkSemaphore signal, std::vector<WriteBack> write_backs, bool wait_done) {
      if (!g_current) return;
      Slot& s = *g_current;
@@ -10872,11 +10908,47 @@
 +    if (s.ok) native_counter_part_end(s.cbs[s.part],counter_retirement);
 +    // Reports may be in the late graphics part, beyond the compute split.
 +    // Retire their CPU-visible written ranges only after the whole submission.
-+    wait_done = wait_done || native_counter_requires_wait();
++    // NX_COUNTER_DEFER=1 (pipelined): a report's record reaches guest memory when its submit retires (a frame later)
++    // instead of before the game gets control back, so the GPU's end of the frame overlaps the next replay.
++    static const bool counter_defer = [] { const char* e = std::getenv("NX_COUNTER_DEFER"); return pipelined() && e && e[0] == '1'; }();
++    wait_done = wait_done || (native_counter_requires_wait() && !counter_defer);
      g_current = nullptr;
      if (pipelined() && s.replay) {
          g_stats.submits++;
-@@ -512,6 +539,7 @@
+@@ -467,6 +499,21 @@
+     const bool has_first = s.split_part >= 0 && (s.queued >> s.split_part & 1);
+     if (s.split_part >= 0 && !has_first) s.write_backs.clear();
+     if (pipelined()) {
++        std::vector<WriteBack> later;  // NX_COUNTER_DEFER: report records, written back at retirement
++        if (counter_defer) {
++            auto mid = std::stable_partition(s.write_backs.begin(), s.write_backs.end(), [](const WriteBack& w) { return !w.report; });
++            later.assign(std::make_move_iterator(mid), std::make_move_iterator(s.write_backs.end()));
++            s.write_backs.erase(mid, s.write_backs.end());
++        }
++        struct Later {
++            Slot& s;
++            std::vector<WriteBack>& v;
++            ~Later() {
++                if (v.empty()) return;
++                if (g_completed >= s.serial) { for (const WriteBack& w : v) apply_write_back(w); }
++                else s.write_backs.insert(s.write_backs.end(), std::make_move_iterator(v.begin()), std::make_move_iterator(v.end()));
++            }
++        } later_scope{s, later};  // runs last: the slot may have been retired below
+         // At most g_max_replays submits in flight, this one included: the oldest are waited for once this one is
+         // queued (before, the rest waited behind them and the GPU idled between the two parts).
+         struct Throttle {
+@@ -483,7 +530,9 @@
+         if (wait_done) {
+             retire_through(s.serial);
+         } else if (!s.write_backs.empty()) {
+-            if (has_first && has_last && replay::written_bind_count() == s.binds_at_split) {
++            const uint64_t after_split = replay::written_bind_count() - s.binds_at_split -
++                (counter_defer ? replay::written_report_bind_count() - s.report_binds_at_split : 0);
++            if (has_first && has_last && after_split == 0) {
+                 VkFence fences[kMaxParts];
+                 wait_fences(fences, queued_fences(s, uint32_t(s.split_part) + 1, fences));
+                 apply_write_backs(s);
+@@ -512,6 +561,7 @@
  
  void frame_log(uint64_t frames) {
      gpu_busy_log(frames);
@@ -10884,7 +10956,7 @@
      if (uint64_t waits = g_game_waits.exchange(0))
          log("nvn/vk: the game's waits (syncs, finish, pool invalidate/finalize): %llu blocked, %.2f ms per frame",
              (unsigned long long)waits, double(g_game_wait_ns.exchange(0)) / 1e6 / double(frames));
-@@ -612,6 +640,7 @@
+@@ -612,6 +662,7 @@
          if (!img || !img->image) continue;
          if (img.use_count() > 1) continue;  // another live texture shares it (image_of): freed with the last one
          forget_image_views(*img);
@@ -10892,7 +10964,7 @@
          if (img->view) p_vkDestroyImageView(vk_device(), img->view, nullptr);
          p_vkDestroyImage(vk_device(), img->image, nullptr);
          if (img->memory) p_vkFreeMemory(vk_device(), img->memory, nullptr);
-@@ -665,6 +694,16 @@
+@@ -665,6 +716,16 @@
      return {buffer, 0, static_cast<uint8_t*>(p)};
  }
  
@@ -16079,7 +16151,15 @@
  // NX_1D_IMAGES=1 (bisecting, nvn_pipeline.cpp): NVN 1D and 1D-array textures as Vulkan 1D images, the old way. By
  // default they are 2D / 2D-array images of height 1, which the translated shaders (1D sampled as 2D) can view (G8).
  bool vk_1d_images();
-@@ -225,8 +236,11 @@
+@@ -106,6 +117,7 @@
+     uint64_t size;
+     // The guest bytes as they were when the copy was made: only what the GPU changed goes back (nvn_written.cpp).
+     std::shared_ptr<std::vector<uint8_t>> before;
++    bool report = false;  // a counter report's record alone (NX_COUNTER_DEFER: written back at retirement)
+ };
+ void apply_write_back(const WriteBack& w);  // nvn_written.cpp
+ std::vector<WriteBack> draw_take_write_backs();  // nvn_draw.cpp: this submit's, for an asynchronous submit
+@@ -225,8 +237,11 @@
  std::shared_ptr<CmdList> submit_command_list(uint64_t handle);  // command_list(), once per handle per submit
  void submit_lists_reset();  // at each submit's start (draw_begin_submit)
  
@@ -16091,7 +16171,7 @@
  // nvn_debug.cpp: NX_SNAP_DRAWS mid-frame snapshots of colour target 0.
  bool debug_snap_wanted(uint64_t draw);
  // nvn_debug.cpp: NX_ZERO_DRAWS, shader pairs whose draws produce no pixel.
-@@ -243,6 +257,11 @@
+@@ -243,6 +258,11 @@
  
  // nvn_debug.cpp: GPU time per render pass (NX_GPU_PROFILE=1).
  bool gpu_profile_on();  // NX_GPU_PROFILE=1: per-pass labels, every submit waited for (nvn_debug.cpp)
@@ -16103,6 +16183,14 @@
  // NX_GPU_PROFILE=3: the GPU's busy time per frame without waits, from per-part timestamps (nvn_gpu_busy.cpp).
  // The janitor thread (nvn_janitor.cpp, NX_JANITOR): pool resets of retired slots, off the replay thread.
  bool janitor_on();
+@@ -262,6 +282,7 @@
+ void dedup_reset();  // nvn_dedup.cpp
+ bool written_separate();         // nvn_written.cpp (nvn_draw_state.h)
+ uint64_t written_bind_count();   // nvn_written.cpp: written_bind calls so far (a dispatch bound storage it writes)
++uint64_t written_report_bind_count();  // nvn_written.cpp: those of them for counter reports
+ void trace_nan_write_back(const uint8_t* from, const uint8_t* to, uint64_t size);  // nvn_draw_trace.cpp
+ }
+ 
 --- a/runtime/src/nvn/nvn_worker.cpp
 +++ b/runtime/src/nvn/nvn_worker.cpp
 @@ -1,3 +1,6 @@
@@ -16130,7 +16218,29 @@
          g_jobs.push_back({serial, std::move(job)});
 --- a/runtime/src/nvn/nvn_written.cpp
 +++ b/runtime/src/nvn/nvn_written.cpp
-@@ -131,7 +131,13 @@
+@@ -29,11 +29,13 @@
+     uint64_t cap = 0;   // bytes of the copy from up.offset (size, then zeros)
+     Upload up;          // the copy of the key's first byte
+     std::shared_ptr<std::vector<uint8_t>> before;  // the guest bytes copied in (what the GPU did not change)
++    bool report = false;  // a counter report's record, met by no other range
+ };
+ using Regions = std::map<const uint8_t*, Region>;
+ using It = Regions::iterator;
+ Regions g_regions;
+ bool g_read = false;  // a copy was bound for reading since the last write_after_read
++uint64_t g_report_binds = 0;  // written_report_bind calls, ever
+ uint64_t g_binds = 0;  // written_bind calls, ever (nvn_frames.cpp: did a dispatch write storage after the split)
+ uint64_t g_shared = 0, g_merged = 0, g_composed = 0, g_indirect = 0;  // for written_log
+ 
+@@ -114,6 +116,7 @@
+ }
+ 
+ uint64_t written_bind_count() { return g_binds; }
++uint64_t written_report_bind_count() { return g_report_binds; }
+ void written_count_bind() { g_binds++; }
+ 
+ Upload written_bind(VkCommandBuffer cb, const uint8_t* p, uint64_t size, uint64_t padded) {
+@@ -131,7 +134,13 @@
      uint64_t n = uint64_t(hi - lo), off = uint64_t(p - lo);
      Region r;
      r.size = n;
@@ -16145,6 +16255,25 @@
      r.up = alloc_anchored(r.cap, off);
      std::memcpy(r.up.ptr, lo, n);
      std::memset(r.up.ptr + n, 0, r.cap - n);
+@@ -280,9 +289,17 @@
+ std::vector<WriteBack> written_take() {
+     std::vector<WriteBack> v;
+     v.reserve(g_regions.size());
+-    for (auto& [p, r] : g_regions) v.push_back({r.up.ptr, const_cast<uint8_t*>(p), r.size, r.before});
++    for (auto& [p, r] : g_regions) v.push_back({r.up.ptr, const_cast<uint8_t*>(p), r.size, r.before, r.report});
+     g_regions.clear();
+     return v;
++}
++
++// A counter report's record: a written range that is a report's alone stays marked (a range met by another is not).
++Upload written_report_bind(VkCommandBuffer cb, const uint8_t* p, uint64_t size, uint64_t padded) {
++    const bool alone = overlapping(p, size).empty();
++    Upload u = written_bind(cb, p, size, padded);
++    if (It it = g_regions.find(p); alone && it != g_regions.end() && it->second.size == size) it->second.report = true, g_report_binds++;
++    return u;
+ }
+ 
+ void written_reset() { g_regions.clear(), g_read = false; }
 --- /dev/null
 +++ b/runtime/src/nvn/sdk53_packaged_texture.h
 @@ -0,0 +1,16 @@

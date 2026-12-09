@@ -4,7 +4,7 @@
   "license": "MIT",
   "license_sha256": "6466066caf0162b4af89a3108a778843fa21f98dc8a0bc254fe08ededd04faa3",
   "local_changes_license": "GPL-3.0-or-later",
-  "patch_sha256": "57dabe06a250478f6f544305abf913f1a68311e60e030c92a28c7878876c028c",
+  "patch_sha256": "f71deaee34209d4962681a0b6ad3ad3b974c633a7373c0bd0692ec38cfb1046b",
   "changed_files": [
     "CMakeLists.txt",
     "games/mk8d/game.cpp",

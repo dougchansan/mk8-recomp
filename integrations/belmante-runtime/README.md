@@ -251,6 +251,24 @@ Vulkan library is installed. `NX_PREBUILT_MODULE_DIR` is only for local reuse
 when generated inputs and runtime headers are hash-verified against the build
 that produced those libraries. A normal build compiles the generated modules.
 
+Frame rate on Linux with a discrete GPU (measured on an RTX 3090 with a Ryzen 9 5900X,
+NVIDIA 580, a scripted single-player Grand Prix, racing frames only): the defaults
+ran at 49 fps (p99 52 ms). These opt-in settings ran at 60.0 fps headless (p99 18.5 ms)
+and at 59.2 to 59.9 fps under Xvfb (p99 about 30 ms):
+
+```sh
+NX_ASYNC_GPU=0 NX_PIPELINED=2 NX_SUBMIT_CHUNK_DRAWS=150 NX_GPU_TIME_SCALE=16 NX_COUNTER_DEFER=1 NX_REPLAY_THREAD=1
+```
+
+The game writes GPU counter reports every frame. Without `NX_COUNTER_DEFER=1`, every
+submit waits for the whole frame on the GPU. With it, report records reach guest memory
+when their submit retires; compute results keep their wait. The game also lowers its render
+resolution when its GPU timestamps show a long frame, and chunked submits lengthen that
+span. `NX_GPU_TIME_SCALE=N` makes the game's GPU clock run N times slower, which stops the
+resolution changes. The defaults are unchanged: the pipelined path once showed broken meshes
+on Windows, and a real Linux display, other courses, other platforms and multiplayer have not
+been tested with these settings.
+
 The optional `native_sdk_mii_probe <private-analysis-directory>` executable checks
 the generated native Mii layout using the supplied SDK's statically compiled
 verifier and parameter accessor. It loads private module images but does not run

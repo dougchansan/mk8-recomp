@@ -204,16 +204,22 @@
      target_compile_options(${NX_GAME} PRIVATE -fvisibility=hidden -fno-semantic-interposition -march=armv8.2-a+crypto)
      # The glue's ANativeActivity_onCreate must be exported. 16 KB page alignment: Android 15+ devices with 16 KB pages.
      target_link_options(${NX_GAME} PRIVATE -u ANativeActivity_onCreate -Wl,-z,max-page-size=16384)
-@@ -196,7 +338,7 @@
+@@ -196,8 +338,13 @@
      find_path(NX_VULKAN_INCLUDE vulkan/vulkan.h HINTS /opt/homebrew/include /usr/local/include)
      add_executable(${NX_GAME} ${NX_RUNTIME_SOURCES} runtime/src/platform_mac.cpp runtime/src/memguard_mac.cpp)
      target_include_directories(${NX_GAME} PRIVATE runtime/include runtime/src "${NX_GAME_DIR}" "${NX_VULKAN_INCLUDE}")
 -    target_link_libraries(${NX_GAME} PRIVATE game_main game_sdk SDL3::SDL3)
 +    target_link_libraries(${NX_GAME} PRIVATE game_main game_sdk game_subsdk0 SDL3::SDL3)
      target_compile_options(${NX_GAME} PRIVATE -fvisibility=hidden)
++    # The menus' AVC movies: libavcodec (brew install ffmpeg pkgconf) stands in for Media Foundation.
++    find_package(PkgConfig REQUIRED)
++    pkg_check_modules(NX_LIBAVCODEC REQUIRED IMPORTED_TARGET libavcodec libavutil)
++    target_link_libraries(${NX_GAME} PRIVATE PkgConfig::NX_LIBAVCODEC)
++    target_compile_definitions(${NX_GAME} PRIVATE NX_AVC_FFMPEG)
      # The executable loads near 0x1_0000_0000, below the guest ranges (0x40_0000_0000 and up). The game runs on its
      # own thread with a 64 MiB stack (platform_mac.cpp), so the main thread's stack size does not matter.
-@@ -208,19 +350,99 @@
+ elseif(UNIX)
+@@ -208,19 +355,99 @@
      find_path(NX_VULKAN_INCLUDE vulkan/vulkan.h HINTS "${NX_VULKAN_SDK}/include" /usr/include /usr/local/include)
      add_executable(${NX_GAME} ${NX_RUNTIME_SOURCES} runtime/src/platform_linux.cpp runtime/src/memguard_linux.cpp)
      target_include_directories(${NX_GAME} PRIVATE runtime/include runtime/src "${NX_GAME_DIR}" "${NX_VULKAN_INCLUDE}")
@@ -2238,16 +2244,79 @@
  
  namespace nx {
  
-@@ -24,7 +25,7 @@
+@@ -13,7 +14,7 @@
+ 
+ std::mutex g_vm_lock;
+ std::map<uint64_t, VmInfo> g_vm;  // start -> block (non-overlapping; gaps are free)
+-uint64_t g_kernel_next = kKernelBase;
++uint64_t g_kernel_next = 0;  // memory_init
+ 
+ void reserve(uint64_t addr, uint64_t size, const char* what) {
+     if (!plat::reserve(addr, size))
+@@ -21,14 +22,42 @@
+               (unsigned long long)size);
+ }
+ 
++#if defined(__APPLE__)
++// Reserves `size` bytes at the lowest free 1 GiB boundary between the modules and 0xF_C000_0000, clear of the thunk
++// range (runtime.h).
++uint64_t place(uint64_t size, const char* what) {
++    constexpr uint64_t step = 0x40000000, lo = kModuleBase + step, hi = 0xFC0000000ull;
++    for (uint64_t a = lo; a + size <= hi; a += step) {
++        if (a < kThunkBase + kThunkSize && kThunkBase < a + size) continue;
++        if (plat::reserve(a, size)) return a;
++    }
++    fatal("cannot place the %s region (%llx bytes) between %llx and %llx: the free gaps are too small", what,
++          (unsigned long long)size, (unsigned long long)lo, (unsigned long long)hi);
++}
++#endif
++
  }  // namespace
  
++#if defined(__APPLE__)
++uint64_t kHeapBase, kAliasBase, kStackBase, kKernelBase;
++#endif
++
  void memory_init() {
 -    reserve(kModuleBase, 0x20000000, "modules");
 +    reserve(kModuleBase, 0x30000000, "modules"); // main, sdk, subsdk0 at 256 MiB intervals
++#if defined(__APPLE__)
++    kAliasBase = place(kAliasSize, "alias");  // largest first
++    kHeapBase = place(kHeapMax, "heap");
++    kKernelBase = place(kKernelSize, "kernel");
++    kStackBase = place(kStackSize, "stack");
++    log("memory: heap %llx alias %llx stack %llx kernel %llx", (unsigned long long)kHeapBase,
++        (unsigned long long)kAliasBase, (unsigned long long)kStackBase, (unsigned long long)kKernelBase);
++#else
      reserve(kHeapBase, kHeapMax, "heap");
      reserve(kAliasBase, kAliasSize, "alias");
      reserve(kStackBase, kStackSize, "stack");
-@@ -64,6 +65,7 @@
+     reserve(kKernelBase, kKernelSize, "kernel");
++#endif
++    g_kernel_next = kKernelBase;
+     // The thunk range only names HLE functions: calls to it are dispatched by address (loader.cpp) and nothing is ever
+     // mapped, read or run there, so a host mapping already in it is harmless. On a POCO F6 (Android 15, Adreno 735,
+     // Xiaomi 24069PC21G) something sat at 0x6F00000000 and this was fatal: the app closed as soon as the game started.
+@@ -37,11 +66,18 @@
+             "HLE calls, never mapped)", (unsigned long long)kThunkBase, (unsigned long long)kThunkSize);
+     // Only the alias and stack regions are free for the guest to pick addresses in (nn::os maps shared memory,
+     // transfer memory and thread stacks at random free addresses); everything else is reported inaccessible.
++#if defined(__APPLE__)
++    // The regions sit in any order here.
++    vm_set(kAddressSpaceBase, kAddressSpaceSize, kMemInaccessible, 0);
++    vm_set(kAliasBase, kAliasSize, kMemFree, 0);
++    vm_set(kStackBase, kStackSize, kMemFree, 0);
++#else
+     uint64_t end = kAddressSpaceBase + kAddressSpaceSize;
+     vm_set(kAddressSpaceBase, kAliasBase - kAddressSpaceBase, kMemInaccessible, 0);
+     if (kAliasBase + kAliasSize < kStackBase)  // Android: the alias sits below the modules (runtime.h)
+         vm_set(kAliasBase + kAliasSize, kStackBase - (kAliasBase + kAliasSize), kMemInaccessible, 0);
+     vm_set(kStackBase + kStackSize, end - (kStackBase + kStackSize), kMemInaccessible, 0);
++#endif
+ }
+ 
+ bool commit(uint64_t addr, uint64_t size) {
+@@ -64,6 +100,7 @@
  
  void vm_set(uint64_t addr, uint64_t size, uint32_t state, uint32_t perm) {
      std::lock_guard lk(g_vm_lock);
@@ -7624,7 +7693,7 @@
 +}
 --- /dev/null
 +++ b/runtime/src/nvn/native_counters.cpp
-@@ -0,0 +1,462 @@
+@@ -0,0 +1,466 @@
 +#include "native_perf.h"
 +#include "native_measurement.h"
 +// SPDX-License-Identifier: GPL-3.0-or-later
@@ -8046,7 +8115,9 @@
 +void native_conditional_prepare(VkCommandBuffer command,uint64_t address,uint32_t mode) {
 +    if(mode>1||!native_conditional_target_valid(address)||replay::written_separate())
 +        throw std::invalid_argument("unsupported native conditional render range or mode");
-+    if(!vk_conditional_rendering())throw std::runtime_error("native conditional rendering feature unavailable");
++    // Without VK_EXT_conditional_rendering (MoltenVK) the draws run unconditionally: the condition only skips work the
++    // game expects to be hidden (occlusion), so drawing it anyway gives the same picture at some GPU cost.
++    if(!vk_conditional_rendering()){static bool logged=false;if(!logged){logged=true;log("nvn/vk: no conditional rendering on this device: conditional draws run unconditionally");}return;}
 +    initialize();context(command);
 +    if(counters.conditional_active)throw std::runtime_error("native conditional rendering cannot nest");
 +    draw_end_rendering(command,2);
@@ -8062,6 +8133,7 @@
 +    counters.conditional_prepared=command;
 +}
 +void native_conditional_begin(VkCommandBuffer command) {
++    if(!vk_conditional_rendering())return;
 +    if(!pass_open()||counters.conditional_active||counters.conditional_prepared!=command)
 +        throw std::runtime_error("native conditional rendering scope mismatch");
 +    VkConditionalRenderingBeginInfoEXT info{VK_STRUCTURE_TYPE_CONDITIONAL_RENDERING_BEGIN_INFO_EXT};
@@ -8070,6 +8142,7 @@
 +    counters.conditional_active=true;
 +}
 +void native_conditional_end(VkCommandBuffer command) {
++    if(!vk_conditional_rendering())return;
 +    if(!counters.conditional_active||counters.conditional_prepared!=command)
 +        throw std::runtime_error("native conditional rendering end mismatch");
 +    p_vkCmdEndConditionalRenderingEXT(command);
@@ -8752,11 +8825,12 @@
      bool color = c.op == Cmd::ClearColor;
      uint64_t guest = color ? (c.n < 8 ? t.colors[c.n] : 0) : t.depth;
      GpuImage* img = guest ? image_of(guest) : nullptr;
-@@ -241,6 +247,39 @@
+@@ -241,6 +247,40 @@
          rect.offset.x || rect.offset.y || rect.extent.width < full.width || rect.extent.height < full.height;
      bool masked = color && !no_mask && (c.mask & 0xF) != 0xF;
      g_scissored += scissored, g_masked += masked;
-+    if (replay::g_state.conditional_address) {
++    // Without conditional rendering (MoltenVK) the clear is unconditional, like the draws (native_counters.cpp).
++    if (replay::g_state.conditional_address && vk_conditional_rendering()) {
 +        // Load-op and transfer clears ignore Vulkan conditional rendering. Use an
 +        // explicit clear in a pass containing only this attachment, at its full extent.
 +        native_conditional_prepare(cb, replay::g_state.conditional_address, replay::g_state.conditional_mode);
@@ -8792,7 +8866,7 @@
      if (!transfer && !eager && !scissored && !masked && !pass_open_on(t)) {
          VkExtent2D e = targets_extent(t);
          if (full.width <= e.width && full.height <= e.height) {  // the pass covers it: a loadOp can clear it
-@@ -288,6 +327,7 @@
+@@ -288,6 +328,7 @@
      VkClearRect r{rect, 0, 1};  // unscissored: all of the target, which is the pass's area
      replay::trace_pass("clear in pass: slot, mask | bound channel mask << 8", t, color ? c.n : 8,
                         c.mask | (color ? uint32_t(replay::g_state.mask.mask[c.n]) << 8 : 0));
@@ -10072,14 +10146,18 @@
  uint32_t g_pass_written = 0;  // targets the open pass's draws wrote: bit c colour c, bit 8 depth
  uint64_t g_pass_ends[8];  // passes ended, by draw_end_rendering reason
  uint64_t g_submit_ns = 0;  // when the submit being replayed started
-@@ -126,6 +144,7 @@
+@@ -126,9 +144,10 @@
      VkRenderingAttachmentInfo depth{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
      VkExtent2D extent{UINT32_MAX, UINT32_MAX};
      VkFormat formats[8]{};  // the views' (render pass objects)
 +    for (auto& s : g_block_stage) s = {};
      for (uint32_t k = 0; k < t.color_count; k++) {
          colors[k].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-         GpuImage* img = t.colors[k] ? image_of(t.colors[k]) : nullptr;
+-        GpuImage* img = t.colors[k] ? image_of(t.colors[k]) : nullptr;
++        GpuImage* img = color_slot_image(t.colors[k]);
+         g_pass_images[k] = img;
+         if (!img) continue;
+         if (img->layout == VK_IMAGE_LAYOUT_UNDEFINED && !load_undefined) fresh |= 1u << k;
 @@ -136,7 +155,13 @@
          img->rendered = true;
          uint32_t level = std::min<uint32_t>(t.views.level[k], img->levels - 1);
@@ -10262,6 +10340,15 @@
      key.attrib_count = uint32_t(std::min<size_t>(g_state.attribs.size(), 16));
      std::copy_n(g_state.attribs.begin(), key.attrib_count, key.attribs);
      key.stream_count = uint32_t(std::min<size_t>(g_state.streams.size(), 16));
+@@ -390,7 +479,7 @@
+     key.color_count = t.color_count, key.depth_clamp = g_state.depth_clamp;
+     key.alpha_to_coverage = g_state.alpha_to_coverage;
+     for (uint32_t k = 0; k < t.color_count; k++) {
+-        GpuImage* img = t.colors[k] ? image_of(t.colors[k]) : nullptr;
++        GpuImage* img = color_slot_image(t.colors[k]);
+         key.color_formats[k] = img ? view_format(*img, t.views.format[k]) : unused_slot_format();
+         if (img && (img->nvn_format == 0x3f || t.views.format[k] == 0x3f)) key.ufloat_colors |= 1u << k;  // G4
+     }
 @@ -502,13 +591,27 @@
              p_vkCmdBindIndexBuffer(cb, in.index.buffer, in.index.offset, in.index_type);
              g_bound.has_index = true, g_bound.index = in.index, g_bound.index_type = in.index_type, g_state_set++;
@@ -11070,15 +11157,18 @@
  
 --- a/runtime/src/nvn/nvn_image.cpp
 +++ b/runtime/src/nvn/nvn_image.cpp
-@@ -1,3 +1,4 @@
+@@ -1,11 +1,21 @@
 +#include "native_measurement.h"
  // The VkImage behind an NVN texture, and its layout transitions (split from nvn_vk.cpp). Under the GPU lock.
  #include <algorithm>
++#include <atomic>
  #include <cstdlib>
-@@ -6,6 +7,13 @@
+ #include <map>
+ #include <memory>
  #include <tuple>
  
  #include "nvn_vk.h"
++#include "nvn_pipeline.h"
 +#include "native_bc3_block_view.h"
 +#include "native_guest_span.h"
 +#include "platform.h"
@@ -11089,7 +11179,7 @@
  
  namespace nx::nvn {
  
-@@ -61,6 +69,80 @@
+@@ -61,6 +71,80 @@
  
  }  // namespace
  
@@ -11170,7 +11260,24 @@
  // The VkImage behind an NVN texture, made on first use. NVN texture targets (GL order): 0 1D, 1 2D, 2 3D, 3 1D array,
  // 4 2D array, 5 2D multisample, 6 2D multisample array, 7 rectangle, 8 cube map, 9 cube map array, 10 buffer.
  // Arrays and cube maps keep their layer count in the builder's depth.
-@@ -101,6 +183,7 @@
+@@ -76,6 +160,16 @@
+     }
+ };
+ std::map<StorageKey, std::weak_ptr<GpuImage>> g_live_images;
++
++GpuImage* color_slot_image(uint64_t guest) {
++    GpuImage* img = guest ? image_of(guest) : nullptr;
++    if (!img || img->aspect == VK_IMAGE_ASPECT_COLOR_BIT) return img;
++    static std::atomic<uint32_t> logged{0};
++    if (logged.fetch_add(1, std::memory_order_relaxed) < 4)
++        log("nvn/vk: depth/stencil texture %llx (format %d) bound as a color target: left out",
++            (unsigned long long)guest, int(img->format));
++    return nullptr;
++}
+ 
+ GpuImage* image_of(uint64_t guest) {
+     Texture* t = get<Texture>(guest);
+@@ -101,6 +195,7 @@
                  return shared.get();
              }
      if ((t->image = reuse_image(*t))) return t->image.get();
@@ -11178,7 +11285,7 @@
      auto img = std::make_shared<GpuImage>();
      img->format = bc_host_decode(t->format) ? bc_decoded_format(t->format) : vk_format(t->format);  // nvn_bc.cpp
      img->nvn_format = t->format;
-@@ -181,6 +264,13 @@
+@@ -181,6 +276,13 @@
      ci.tiling = VK_IMAGE_TILING_OPTIMAL;
      ci.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
      if (!compressed) ci.usage |= aspect ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
@@ -11192,11 +11299,15 @@
      {
          VkFormatProperties fp{};
          p_vkGetPhysicalDeviceFormatProperties(vk_physical(), ci.format, &fp);
-@@ -189,13 +279,17 @@
+@@ -189,13 +291,21 @@
      }
      ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
      if (!image_supported(ci, t->format)) return nullptr;
-+    img->block_texel_views = block_views && (ci.usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
++    // Drawing through the staging image (bc3_block_staging, the default) only copies into the BC3 image, so it needs
++    // no attachment usage. MoltenVK (Apple M5) refuses BC3 attachments, which left the game's block views without an
++    // image.
++    img->block_texel_views =
++        block_views && ((ci.usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) || bc3_block_staging());
      if (!check(p_vkCreateImage(vk_device(), &ci, nullptr, &img->image), "vkCreateImage")) return nullptr;
      VkMemoryRequirements req{};
      p_vkGetImageMemoryRequirements(vk_device(), img->image, &req);
@@ -11211,7 +11322,7 @@
      p_vkBindImageMemory(vk_device(), img->image, img->memory, 0);
      constexpr VkComponentSwizzle kSwizzle[] = {VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ONE, VK_COMPONENT_SWIZZLE_R,
                                                 VK_COMPONENT_SWIZZLE_G,    VK_COMPONENT_SWIZZLE_B,   VK_COMPONENT_SWIZZLE_A};
-@@ -204,6 +298,11 @@
+@@ -204,6 +314,11 @@
      vi.image = img->image;
      vi.viewType = img->view_type;
      vi.format = img->format;
@@ -11296,6 +11407,15 @@
  // Colour clears with some channels masked off (docs/nvn/GLITCH-PLAN.md G6). NVN's ClearColor(index, rgba, mask)
  // writes only the channels in the mask (an alpha-only clear keeps RGB), and vkCmdClearAttachments writes them all.
  // Such a clear is a fullscreen triangle inside the open pass instead: the colour comes from a push constant, the
+@@ -244,7 +245,7 @@
+     std::memset(&key, 0, sizeof key);  // compared byte for byte
+     key.count = t.color_count, key.slot = slot, key.mask = mask & 0xF;
+     for (uint32_t k = 0; k < t.color_count; k++) {  // as draw_call builds its PipelineKey
+-        GpuImage* img = t.colors[k] ? image_of(t.colors[k]) : nullptr;
++        GpuImage* img = color_slot_image(t.colors[k]);
+         key.colors[k] = img ? view_format(*img, t.views.format[k]) : unused_slot_format();
+     }
+     GpuImage* dimg = t.depth ? image_of(t.depth) : nullptr;
 @@ -263,6 +264,7 @@
      p_vkCmdSetViewport(cb, 0, 1, &vp);
      p_vkCmdSetScissor(cb, 0, 1, &rect);
@@ -12342,7 +12462,38 @@
      }
      ds.stencilTestEnable = has_depth && key.depth.stencil_test && !std::getenv("NX_NO_STENCIL");
      VkStencilOpState* faces[2] = {&ds.front, &ds.back};
-@@ -480,16 +598,26 @@
+@@ -459,9 +577,20 @@
+     dy.dynamicStateCount = uint32_t(sizeof dyn / sizeof dyn[0]);
+     dy.pDynamicStates = dyn;
+ 
++    // A depth/stencil format in a color slot (color_slot_image keeps them out of new keys; a saved pipeline recipe may
++    // still hold one) is no color attachment: Metal (MoltenVK) aborts on such a pipeline. The slot is left unused.
++    VkFormat color_formats[8]{};
++    for (uint32_t k = 0; k < key.color_count; k++) {
++        const VkFormat f = key.color_formats[k];
++        const bool depth = f == VK_FORMAT_D16_UNORM || f == VK_FORMAT_X8_D24_UNORM_PACK32 || f == VK_FORMAT_D32_SFLOAT ||
++                           f == VK_FORMAT_S8_UINT || f == VK_FORMAT_D16_UNORM_S8_UINT ||
++                           f == VK_FORMAT_D24_UNORM_S8_UINT || f == VK_FORMAT_D32_SFLOAT_S8_UINT;
++        color_formats[k] = depth ? VK_FORMAT_UNDEFINED : f;
++        if (depth) att[k].colorWriteMask = 0, att[k].blendEnable = VK_FALSE;
++    }
+     VkPipelineRenderingCreateInfo ri{VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO};
+     ri.colorAttachmentCount = key.color_count;
+-    ri.pColorAttachmentFormats = key.color_formats;
++    ri.pColorAttachmentFormats = color_formats;
+     bool stencil = key.depth_format == VK_FORMAT_D32_SFLOAT_S8_UINT || key.depth_format == VK_FORMAT_S8_UINT;
+     ri.depthAttachmentFormat = key.depth_format == VK_FORMAT_S8_UINT ? VK_FORMAT_UNDEFINED : key.depth_format;
+     ri.stencilAttachmentFormat = stencil ? key.depth_format : VK_FORMAT_UNDEFINED;
+@@ -469,7 +598,7 @@
+     VkGraphicsPipelineCreateInfo ci{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
+     ci.pNext = &ri;
+     if (render_pass_objects())  // nvn_renderpass.cpp: compatible with every pass of these formats
+-        ci.pNext = nullptr, ci.renderPass = compatible_render_pass(key.color_count, key.color_formats, key.depth_format);
++        ci.pNext = nullptr, ci.renderPass = compatible_render_pass(key.color_count, color_formats, key.depth_format);
+     ci.stageCount = nstages;
+     ci.pStages = stages;
+     ci.pVertexInputState = &vi;
+@@ -480,16 +609,26 @@
      ci.pDepthStencilState = &ds;
      ci.pColorBlendState = &cb;
      ci.pDynamicState = &dy;
@@ -12376,7 +12527,7 @@
  }
  
  // ---- sampled textures -------------------------------------------------------------------------------------------------
-@@ -554,6 +682,8 @@
+@@ -554,6 +693,8 @@
  
  VkImageView attachment_view(GpuImage& img, uint32_t level, uint32_t layer, VkFormat format) {
      if (format == VK_FORMAT_UNDEFINED) format = img.format;
@@ -12385,7 +12536,7 @@
      level = std::min(level, img.levels - 1);
      // A 3D image's slice is a layer of its 2D-array-compatible views, counted at this level.
      layer = std::min(layer, img.view_type == VK_IMAGE_VIEW_TYPE_3D ? std::max(1u, img.depth >> level) - 1 : img.layers - 1);
-@@ -568,15 +698,139 @@
+@@ -568,15 +709,139 @@
          ci.viewType = VK_IMAGE_VIEW_TYPE_2D;
          ci.format = format;
          ci.subresourceRange = {img.aspect, level, 1, layer, 1};
@@ -12526,7 +12677,7 @@
      bool dirty = t->dirty.exchange(false);
      uint64_t dirty_lo = t->dirty_lo.exchange(UINT64_MAX), dirty_hi = t->dirty_hi.exchange(0);
      if (dirty_hi <= dirty_lo) dirty_lo = 0, dirty_hi = UINT64_MAX;  // marked without a range: all of it
-@@ -589,14 +843,27 @@
+@@ -589,14 +854,27 @@
      static const bool magenta = std::getenv("NX_ALIAS_MAGENTA") != nullptr;
      if (upload && !rt_upload && (t->flags & 0x8) && !img->uploaded && !img->texels && !dirty) {
          if (!t->has_writes.load(std::memory_order_acquire)) {
@@ -12554,7 +12705,7 @@
      if (img->layout == VK_IMAGE_LAYOUT_UNDEFINED) {  // never written: black, not garbage
          transition(cb, *img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
          VkImageSubresourceRange r{img->aspect, 0, img->levels, 0, img->layers};
-@@ -609,11 +876,29 @@
+@@ -609,11 +887,29 @@
  }
  
  VkImageView sampled_view(VkCommandBuffer cb, uint64_t texture, const ImageShape& shape, const ViewInfo* view,
@@ -12585,7 +12736,7 @@
          if (++no_image % 100000 == 1) log("nvn/vk: dummy sampled: %llu with no image, %llu with an incompatible view",
                                            (unsigned long long)no_image, (unsigned long long)incompatible);
          return dummy_view(cb, shape);
-@@ -643,6 +928,7 @@
+@@ -643,6 +939,7 @@
      }
      VkImageView v = view_of(*img, view_type(shape), vi);
      if (!v) {
@@ -12593,7 +12744,7 @@
          *layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
          if (++incompatible % 1000 == 1)
              log("nvn/vk: texture %llx (%ux%u x%u, view type %d) sampled as view type %d: dummy", (unsigned long long)texture,
-@@ -653,6 +939,7 @@
+@@ -653,6 +950,7 @@
  }
  
  VkPipeline compute_pipeline(const ShaderInfo* cs, const ProgramLayout& layout) {
@@ -12601,7 +12752,7 @@
      static std::map<std::pair<const ShaderInfo*, VkPipelineLayout>, VkPipeline> cache;
      auto& p = cache[{cs, layout.layout}];
      if (!p) {
-@@ -665,10 +952,16 @@
+@@ -665,10 +963,16 @@
          sg.requiredSubgroupSize = 32;
          if (gpu_require_subgroup32()) ci.stage.pNext = &sg;
          ci.layout = layout.layout;
@@ -14987,7 +15138,7 @@
          // A pool entry naming a texture that no longer exists samples the dummy, like no texture: it ended the
          // render pass at every draw (~1.4M times in a run, docs/nvn/DEBUG.md #34).
          if (HandleSlot* slot = handle_slot(handle)) {
-@@ -657,7 +800,52 @@
+@@ -657,7 +800,55 @@
              else
                  texture = 0;
          }
@@ -15007,14 +15158,17 @@
 +                else compatible=native_sampled_2d_float_compatible(actual->target,actual->depth,actual->samples,format)||native_sampled_depth_float_compatible(false,actual->target,actual->depth,actual->samples,format,actual->depth_stencil_mode,r.sampler.compare_mode);
 +                if(!b->image.depth&&r.sampler.compare_mode!=0)compatible=false;
 +            }
-+            if(!compatible&&vk_null_descriptors()){
++            if(!compatible){
 +                const bool empty=handle==0&&!actual;
 +                // A one-layer 2D view has no cube view. Match the reference's
 +                // unavailable typed-view handling with a real Vulkan null view.
 +                const bool no_cube_view=actual&&b->image.dim==3&&!b->image.depth&&actual->width&&actual->height&&
 +                    native_sampled_2d_float_compatible(actual->target,actual->depth,actual->samples,format)&&r.sampler.compare_mode==0;
-+                if(empty||no_cube_view){compatible=true;native_null_binding=true;texture=0;
-+                    static uint64_t reported=0;if(reported++<16)log("native null sampled view shader=%s handle=%llx dim=%u depth=%u unavailable-cube=%u",s->hash.c_str(),(unsigned long long)handle,b->image.dim,unsigned(b->image.depth),unsigned(no_cube_view));
++                // Without null descriptors (MoltenVK) the slot reads the 1x1 stand-in of its shape instead
++                // (nvn_dummy.cpp): depth 1 for a depth slot, zero colour otherwise. Both cases came up in a race on an
++                // Apple M5.
++                if(empty||no_cube_view){compatible=true;native_null_binding=vk_null_descriptors();texture=0;
++                    static uint64_t reported=0;if(reported++<16)log("native %s sampled view shader=%s handle=%llx dim=%u depth=%u unavailable-cube=%u",native_null_binding?"null":"stand-in",s->hash.c_str(),(unsigned long long)handle,b->image.dim,unsigned(b->image.depth),unsigned(no_cube_view));
 +                }
 +            }
 +            if(!compatible){
@@ -15915,7 +16069,17 @@
  // The core features the device was created with (all the GPU has): depthClamp, depthBiasClamp, depthBounds, ...
  const VkPhysicalDeviceFeatures& vk_features();
  bool gpu_require_subgroup32();  // compute pipelines pin the subgroup size to 32 (nvn_pipeline.cpp)
-@@ -225,8 +233,11 @@
+@@ -48,6 +56,9 @@
+ 
+ // The image behind an NVN texture (guest NVNtexture*), made on first use.
+ GpuImage* image_of(uint64_t texture);
++// The image behind a color target slot, or null when there is none or it is a depth/stencil image: that is no valid
++// color attachment, and Metal (MoltenVK) aborts on a pipeline that names one.
++GpuImage* color_slot_image(uint64_t texture);
+ // NX_1D_IMAGES=1 (bisecting, nvn_pipeline.cpp): NVN 1D and 1D-array textures as Vulkan 1D images, the old way. By
+ // default they are 2D / 2D-array images of height 1, which the translated shaders (1D sampled as 2D) can view (G8).
+ bool vk_1d_images();
+@@ -225,8 +236,11 @@
  std::shared_ptr<CmdList> submit_command_list(uint64_t handle);  // command_list(), once per handle per submit
  void submit_lists_reset();  // at each submit's start (draw_begin_submit)
  
@@ -15927,7 +16091,7 @@
  // nvn_debug.cpp: NX_SNAP_DRAWS mid-frame snapshots of colour target 0.
  bool debug_snap_wanted(uint64_t draw);
  // nvn_debug.cpp: NX_ZERO_DRAWS, shader pairs whose draws produce no pixel.
-@@ -243,6 +254,11 @@
+@@ -243,6 +257,11 @@
  
  // nvn_debug.cpp: GPU time per render pass (NX_GPU_PROFILE=1).
  bool gpu_profile_on();  // NX_GPU_PROFILE=1: per-pass labels, every submit waited for (nvn_debug.cpp)
@@ -24027,12 +24191,12 @@
 +}
 --- /dev/null
 +++ b/runtime/src/win_compat.h
-@@ -0,0 +1,122 @@
+@@ -0,0 +1,123 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// The few Win32 calls the MK8D runtime files use, so they also build on Linux and macOS. On Windows this is just
 +// <windows.h> and <bcrypt.h>. Elsewhere: the process owns its only window (SDL), so the ownership checks reduce to a
 +// non-null handle; timers use the monotonic clock; SHA-256 is computed here (every caller compares the result with a
-+// pinned digest, so a wrong hash stops at boot) and random bytes come from the OS.
++// pinned digest, so a wrong hash stops at boot) and random bytes come from the OS (getentropy, on Linux and macOS).
 +#pragma once
 +#ifdef _WIN32
 +#ifndef WIN32_LEAN_AND_MEAN
@@ -24048,7 +24212,8 @@
 +#include <cstdlib>
 +#include <cstring>
 +#include <ctime>
-+#include <sys/random.h>
++#include <sys/random.h>  // getentropy (Linux); macOS declares it here too
++#include <unistd.h>
 +#include <unistd.h>
 +
 +using HWND = void*;
@@ -24143,10 +24308,44 @@
 +}
 +inline NTSTATUS BCryptGenRandom(BCRYPT_ALG_HANDLE, uint8_t* buffer, ULONG size, ULONG) {
 +    for (ULONG done = 0; done < size;) {
-+        const ssize_t n = getrandom(buffer + done, size - done, 0);
-+        if (n <= 0) return -1;
-+        done += ULONG(n);
++        const ULONG n = size - done < 256 ? size - done : 256;  // getentropy's per-call limit
++        if (getentropy(buffer + done, n) != 0) return -1;
++        done += n;
 +    }
 +    return 0;
 +}
 +#endif
+--- a/runtime/include/nx/runtime.h
++++ b/runtime/include/nx/runtime.h
+@@ -23,18 +23,21 @@
+ constexpr uint64_t kAddressSpaceSize = 0x7FF8000000ull;  // 39-bit, like an application on Horizon
+ constexpr uint64_t kModuleBase = NX_BASE;  // main; sdk at +0x10000000 (NX_BASE, nx/cpu.h)
+ constexpr uint64_t kHeapMax = 0x180000000ull;  // 6 GiB
++constexpr uint64_t kThunkSize = 0x100000ull;
++#if defined(__APPLE__)
++// macOS: only 0x3_0000_0000..0xF_BFFF_FFFF is free below 0x70_0000_0000 (see NX_BASE). macOS 26 malloc also
++// reserves a 24 GiB block at a random address in that window at every launch (seen on 26.1 from 0x4_9C00_0000 to
++// 0xF_0400_0000), so no fixed layout fits. Only the modules and the thunk range stay fixed: memory_init places the
++// heap, alias, stack and kernel regions in the free gaps it finds. The guest learns them from svcGetInfo, and their
++// sizes are cut to fit the ~26 GiB the block leaves.
++extern uint64_t kHeapBase, kAliasBase, kStackBase, kKernelBase;  // set by memory_init
++constexpr uint64_t kAliasSize = 0x200000000ull;   // 8 GiB
++constexpr uint64_t kStackSize = 0x80000000ull;    // 2 GiB
++constexpr uint64_t kKernelSize = 0xC0000000ull;   // 3 GiB
++constexpr uint64_t kThunkBase = 0xE00000000ull;
++#else
+ constexpr uint64_t kStackSize = 0x100000000ull;
+ constexpr uint64_t kKernelSize = 0x100000000ull;
+-constexpr uint64_t kThunkSize = 0x100000ull;
+-#if defined(__APPLE__)
+-// macOS: only 0x3_0000_0000..0xF_FFFF_FFFF is free below 0x70_0000_0000 (see NX_BASE).
+-constexpr uint64_t kHeapBase = 0x400000000ull;
+-constexpr uint64_t kAliasBase = 0x600000000ull;
+-constexpr uint64_t kAliasSize = 0x400000000ull;
+-constexpr uint64_t kStackBase = 0xA00000000ull;
+-constexpr uint64_t kKernelBase = 0xB00000000ull;
+-constexpr uint64_t kThunkBase = 0xE00000000ull;
+-#else
+ constexpr uint64_t kHeapBase = 0x5000000000ull;
+ #if defined(__ANDROID__)
+ // Android maps the zygote's executable (app_process64, position independent) at a random address from about

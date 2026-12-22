@@ -50,7 +50,7 @@ typedef struct {
     uint32_t view_last_k;       /* 0x80 (c) idx of the latest fallback */
     uint32_t view_last_type;    /* 0x84 (c) the sequence type at the latest fallback */
     uint32_t view_kd_count;     /* 0x88 (c) [KD + 0xC0] at the latest count fallback */
-    uint32_t pad;               /* 0x8C */
+    uint32_t replay_seats;      /* 0x8C (d) local seats lent to a replay's racers (8 humans, 12 racers: 4 per replay) */
 } mk8_v3ge_block;
 _Static_assert(sizeof(mk8_v3ge_block) == 0x90, "mk8_v3ge size");
 _Static_assert(offsetof(mk8_v3ge_block, last_count) == 0x0C, "mk8_v3ge last_count (count stub)");
@@ -61,6 +61,7 @@ _Static_assert(offsetof(mk8_v3ge_block, voice_entries) == 0x50, "mk8_v3ge voice_
 _Static_assert(offsetof(mk8_v3ge_block, voice_last_count) == 0x74, "mk8_v3ge voice_last_count (voice stub)");
 _Static_assert(offsetof(mk8_v3ge_block, view_fb_bad) == 0x78, "mk8_v3ge view_fb_bad (view stub)");
 _Static_assert(offsetof(mk8_v3ge_block, view_kd_count) == 0x88, "mk8_v3ge view_kd_count (view stub)");
+_Static_assert(offsetof(mk8_v3ge_block, replay_seats) == 0x8C, "mk8_v3ge replay_seats (replay stub)");
 
 EXPORT mk8_v3ge_block mk8_v3ge;   /* BSS */
 EXPORT volatile uint32_t mk8_v3ge_off;

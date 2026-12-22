@@ -53,6 +53,17 @@ Tested in suyu on two rigs with the 449-record build (`subsdk1` `2663e2c9…`, `
 - Quit at 6 players (player 6) and 7 players (player 7) returned to the menu with suyu running. At 7 players, player 1's B left player 7's Quit dialog open, player 7's B closed it, and Resume continued the race with seven live views.
 - Not tested: non-Windows hosts, real hardware.
 
+### 1.1.1 (450 records, December 2026)
+
+Tested in suyu with the 450-record build (`subsdk1` `d7e4df38…`, `eight-player.pchtxt` `a53d399a…`), except where noted. Details are in the private STATUS.
+- Cup-end crash in 1.1.0: seen in the one 8-player cup end run on 1.1.0 on Linux. The clip after a cup is a replay, and its loader leaves out local humans. With 5–8 humans too few of its 16 seats were left for the 12 recorded racers, so the game followed a missing racer. The last human seats are now lent to the replay and given back by the game's own restore.
+- Second 8-player cup in 1.1.0: the game resets seven controller entries, so player 8's stayed behind and blocked the next character select. It is now cleared.
+- Linux (Ubuntu 24.04, RTX 3090): two 8-player cups back to back in one session, one 5-player cup and one 4-player cup ended cleanly, with 12 of 12 racers in the clip and no guest exceptions. One more 8-player cup ended cleanly on a build with only the crash fix. At 4 players no seat is lent.
+- Windows (Radeon RX 9070 XT): one 8-player cup ended cleanly and a second 8-player character select reached the cup screen. Race medians were 41–49 FPS.
+- Players 5–8 pressing buttons during the clip did not disturb it (one clip at 8 players, one at 5).
+- The highlight reel does not use this replay loader, so the reel runs listed under 1.1.0 did not cover the crash.
+- Not tested: 6- and 7-player cup ends, a raced second cup on Windows, macOS hosts, real hardware.
+
 ## Rooms/LAN and internet
 
 `room-transport-probe-20261116/README.txt` and `run.log` record a CPU-only localhost room-library harness: two members, distinct assigned IPs, eight byte-equal 1024-byte payloads across LDN ScanResp/Proxy UDP, both directions and unicast/broadcast, followed by clean leave. This bounded localhost transport pass does not establish gameplay, actual LDN service, multi-host LAN, internet/WAN, NAT traversal or retail NSO behavior.

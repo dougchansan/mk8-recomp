@@ -381,6 +381,8 @@ HOOKS = {
     # Racer-position helper 0xD0C68: a stale view slot falls back to slot 0, and for 5..8 humans so does an index past the
     # table's built slot count (v3_gp_end.S, re-pointed from v3_voice_guard.S).
     0x0D0CD8:('mk8_hook_v3ge_view',True),
+    # V3-GP-end (d): the replay loader's local-seat test. 5..8 humans leave fewer than 12 of the 16 seats: lend the last ones.
+    0x87A628:('mk8_hook_v3ge_replay_seat',True),
     # V3-GP-end (a): the award evaluators' seven human -> seat reads (index 4..7 from the racer entry map) and eight status-slot
     # addresses (index 4..7 in the module shadow). Every stub replays the native word for index 0..3.
     0x551A08:('mk8_hook_v3ge_seat_551A08',True),

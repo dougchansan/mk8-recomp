@@ -13,6 +13,12 @@
  * 16-entry size from the same allocator and fill all 16 entries as the native init fills 0..6 (it then rewrites 0..6
  * with the same values). guest.c's F0 and its validity telemetry now accept positions 0..7.
  *
+ * The game's pool resets (0x7D5E20, 0x7D5F5C) clear positions 0..6 only, so P8's entry 7 outlives its bind. In the second
+ * eight-player character select of a boot the scene object is the same one, F0's done bit is still set and entry 7 still
+ * names local 7, so F0 took P8 for assigned and the controller applet came back after every OK (MEASURED 2026-12-12:
+ * local 7 unbound, entry 7 = 7 / 1 / 15, entries 0..6 clear; clearing it by hand let the select go on). The wrapper of
+ * mk8_valid_pre (--wrap) clears such an entry as those resets clear 0..6, before F0 looks at it.
+ *
  * Integer code only; reached only through BLs on call boundaries. No switch: the tables are always 16 long. */
 #include <stdint.h>
 
@@ -20,6 +26,8 @@
 #define MAIN_TO_GUEST_STRIDE UINT64_C(0x1a4f000)
 #define V3Q_MAGIC UINT64_C(0x4d4b385633504144) /* "MK8V3PAD" */
 #define ENTRIES 16u
+#define NATIVE_ENTRIES 7u       /* positions the game's own pool code allocates and clears */
+#define P8 7u                   /* local index of the eighth player */
 
 typedef struct {
     uint64_t magic;          /* 0x00 */
@@ -83,4 +91,44 @@ EXPORT uintptr_t mk8_v3q_taba0(uint32_t size) {
 /* 0x7D646C: pool + 0xA8, one int per pad position. */
 EXPORT uintptr_t mk8_v3q_taba8(uint32_t size) {
     return table(2, size, 4, 0);
+}
+
+/* Only for P8 (j = 7) of eight players. An entry at a position the native resets do not reach is left over when it names
+ * local 7 while local 7 is unbound: state [+0x78C], request [+0x774] and selected pad [+0x790] all zero (F0's busy test). */
+static void drop_stale(void) {
+    uintptr_t pool = ((uintptr_t (*)(void))(main_base() + UINT64_C(0x8bd320)))();
+    uintptr_t locals, local, tab98, taba0, taba8;
+    uint32_t i;
+    if (!pool || *(volatile uint32_t *)(pool + 0x50) <= P8) {
+        return;
+    }
+    locals = *(volatile uintptr_t *)(pool + 0x58);
+    tab98 = *(volatile uintptr_t *)(pool + 0x98);
+    taba0 = *(volatile uintptr_t *)(pool + 0xa0);
+    taba8 = *(volatile uintptr_t *)(pool + 0xa8);
+    if (!locals || !tab98 || !taba0 || !taba8) {
+        return;
+    }
+    local = *(volatile uintptr_t *)(locals + 8 * P8);
+    if (!local || *(volatile uint32_t *)(local + 0x78c) || *(volatile uint8_t *)(local + 0x774) ||
+        *(volatile uint64_t *)(local + 0x790)) {
+        return;
+    }
+    for (i = NATIVE_ENTRIES; i < ENTRIES; ++i) {
+        if (*(volatile uint32_t *)(tab98 + 4 * i) == P8) {
+            *(volatile uint32_t *)(tab98 + 4 * i) = 0xffffffffu;
+            *(volatile uint8_t *)(taba0 + i) = 0;
+            *(volatile uint32_t *)(taba8 + 4 * i) = 0;
+        }
+    }
+}
+
+extern void __real_mk8_valid_pre(void *desc, uint32_t flag, void *scene, uint32_t r, uint32_t j)
+    __attribute__((visibility("hidden")));
+
+EXPORT void __wrap_mk8_valid_pre(void *desc, uint32_t flag, void *scene, uint32_t r, uint32_t j) {
+    if (r == 8 && j == P8) {
+        drop_stale();
+    }
+    __real_mk8_valid_pre(desc, flag, scene, r, j);
 }

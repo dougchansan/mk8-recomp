@@ -62,7 +62,8 @@ Tested in suyu with the 450-record build (`subsdk1` `d7e4df38…`, `eight-player
 - Windows (Radeon RX 9070 XT): one 8-player cup ended cleanly and a second 8-player character select reached the cup screen. Race medians were 41–49 FPS.
 - Players 5–8 pressing buttons during the clip did not disturb it (one clip at 8 players, one at 5).
 - The highlight reel does not use this replay loader, so the reel runs listed under 1.1.0 did not cover the crash.
-- Not tested: 6- and 7-player cup ends, a raced second cup on Windows, macOS hosts, real hardware.
+- Linux, 6 and 7 players: one full Mushroom Cup each in a fresh boot ended cleanly, with 12 of 12 racers in the clip and no guest exceptions. Two seats were lent at 6 players and three at 7. The grid was right in all four races of each cup: 3×2 at 6 players, and 4×2 with the spare race camera at 7.
+- Not tested: a raced second cup in one session on Windows or with 5, 6 or 7 players, macOS hosts, real hardware.
 
 ## Rooms/LAN and internet
 

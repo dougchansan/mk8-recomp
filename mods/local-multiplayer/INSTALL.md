@@ -26,7 +26,7 @@ Choose **Multiplayer** on the main menu and pick 2P–8P. When the controller wi
 ## What works (tested, 2026-11 and 2026-12)
 
 - Character and kart selection for every player, a full race, the standings and the next race, at 2–8 players.
-- Whole Grand Prix cups including the award ceremony: 16 cup ends at 4–8 players in an overnight run of 68 races (1.0.0), and 7 more at 5 and 8 players (1.1.0). A later 8-player cup on 1.1.0 did crash in the closing replay; with the 1.1.1 fix, three 8-player cups and one 5-player cup on Linux and one 8-player cup on Windows ended cleanly, as did a 4-player cup on Linux. All human players count toward the cup's star rating, and the replay commentary plays.
+- Whole Grand Prix cups including the award ceremony: 16 cup ends at 4–8 players in an overnight run of 68 races (1.0.0), and 7 more at 5 and 8 players (1.1.0). A later 8-player cup on 1.1.0 did crash in the closing replay; with the 1.1.1 fix, three 8-player cups and one cup each with 5, 6 and 7 players on Linux, and one 8-player cup on Windows, ended cleanly, as did a 4-player cup on Linux. All human players count toward the cup's star rating, and the replay commentary plays.
 - Any player can pause, at 2–8 players. The pause menu and its Quit dialog follow the player who paused; the other controllers do not move its cursor. Quitting a race was checked at 4–8 players, followed by a new race; only the pauser's B cancels the Quit dialog.
 - Each player's controller accelerates and looks behind for their own kart only (checked at 2–8 players); steering was checked at 5 and 7 players.
 - The pause screen shows one help panel per player at 5–8 players, and each player toggles their own Smart Steering, Auto-Accelerate and tilt controls.
@@ -43,7 +43,7 @@ Choose **Multiplayer** on the main menu and pick 2P–8P. When the controller wi
 - Fixed: the replay after a Grand Prix cup could crash the game with 5–8 players.
 - Fixed: a second 8-player cup in the same session got stuck at character select. On 1.1.0, restarting the game avoids it.
 
-Not tested on 1.1.1: cup ends with 6 or 7 players, and a real Switch.
+Not tested on 1.1.1: macOS hosts, a raced second cup in one session on Windows or with 5, 6 or 7 players, and a real Switch.
 
 ## Changes in 1.1.0
 

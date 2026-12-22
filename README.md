@@ -38,14 +38,14 @@ Build: see [`BUILD.md`](mods/local-multiplayer/BUILD.md) (LLVM, Python 3.12 and 
 - Each controller drives and looks behind for its own kart only.
 - The pause screen shows one help panel per player, and each player toggles their own assists.
 - Any player 1–8 can pause. The pause menu and the Quit dialog follow the player who paused; quitting a race works at 4–8 players, and only the pauser's B cancels the Quit dialog.
-- Whole Grand Prix cups end and return to the menu; the 1.1.1 build was checked at 4, 5 and 8 players. Every human player counts toward the cup's star rating, and the replay commentary plays.
+- Whole Grand Prix cups end and return to the menu; the 1.1.1 build was checked at 4–8 players. Every human player counts toward the cup's star rating, and the replay commentary plays.
 - Frame rate on a Ryzen 9 9950X3D with a Radeon RX 9070 XT: a steady 60 FPS at 2–4 players; at 8 players medians of 41–60 depending on the course.
 
 **Known limits**
 - Only the Switch 1 game's update 4.0.0.
 - 5–8 players is local split-screen only. Online, Wireless and LAN Play keep the game's own limit of one or two players per console. LAN Play behaves as it does without the mod; no LAN race between two machines was played.
 - The award ceremony keeps the game's single podium camera.
-- Linux was tested on one machine (RTX 3090) at 4, 5 and 8 players; at 8 players races ran at about 27–42 FPS. macOS hosts are not tested.
+- Linux was tested on one machine (RTX 3090) at 4–8 players; at 8 players races ran at about 27–42 FPS. macOS hosts are not tested.
 
 **1.1.1 changes:** fixes two 1.1.0 bugs. The replay after a cup could crash the game with 5–8 players, and a second 8-player cup in the same session got stuck at character select.
 

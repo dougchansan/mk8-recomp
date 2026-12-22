@@ -31,6 +31,14 @@
  * (c) Award camera: 0xD0CD8 mk8_hook_v3ge_view (BL): the 431 fallback to slot 0 for a null slot or a vt+0x150 outside main
  *   text, plus, for 5..8 humans, a fallback when idx >= the native slot count [KD + 0xC0]. x0 = the current sequence X at this
  *   site (read only); x8, x9, x16, x17 and NZCV are dead after it. Counters, the last idx and the sequence type [X + 0x184].
+ * (d) Replay seats: 0x87A628 mk8_hook_v3ge_replay_seat (BL; x8 = seat i, x24 = i, x19 = the player manager, x21 = the
+ *   recording's setup). The replay loader 0x87A4E8 gives the recorded racers the 16 seats that no local human holds, so with
+ *   5..8 humans only 11..8 of 12 racers get one; the scene is built without the last ones while the recording still moves
+ *   their items and cameras (measured on 449b, 8p cup end: racer table count 8, item of racer 11, null slot, PC 4). Switch 2
+ *   has 20 seats there (0xAD7920). The stub answers "not local" (1) for the last local seats, exactly as many as the racers
+ *   still need, so they take racers in seat order, which is the order 0x879F28 rebuilds the entries in. The loader has already
+ *   saved the seat and the native restore 0x87A7D0 puts all 16 back. Nothing is lent while 16 - humans >= racers, so never
+ *   at 1..4 humans. w9 is the answer; x10..x14 and NZCV are dead there (a call returned just before).
  * The `.word 0x14000000` placeholders are resolved by build.py (M5A_RESUMES). */
 
 #include "orig_words.h"
@@ -51,6 +59,7 @@
 #define GE_VIEW_LAST_K 0x80
 #define GE_VIEW_LAST_TYPE 0x84
 #define GE_VIEW_KD_COUNT 0x88
+#define GE_REPLAY_SEATS 0x8c
 
 .section .text.hooks,"ax",%progbits
 
@@ -266,3 +275,42 @@ mk8_hook_v3ge_view:
     .inst MK8_ORIG_D0CD8                /* slot 0 */
 9:  ret
 .size mk8_hook_v3ge_view, .-mk8_hook_v3ge_view
+
+/* ---- (d) ---------------------------------------------------------------------------------------------------------- */
+.balign 4
+.global mk8_hook_v3ge_replay_seat
+.type mk8_hook_v3ge_replay_seat,%function
+mk8_hook_v3ge_replay_seat:
+    .inst MK8_ORIG_87A628               /* w9 = the seat's type (0 = local human) */
+    cbnz w9, 9f
+    adrp x10, mk8_v3ge_off
+    ldr w10, [x10, :lo12:mk8_v3ge_off]
+    cbnz w10, 9f
+    ldr x10, [x19, #0x58]               /* the 16 seats */
+    mov x11, #0
+    mov w12, #0                         /* local seats */
+    mov w13, #0                         /* ... from this one on */
+1:  add x14, x10, x11, lsl #3
+    ldr x14, [x14]
+    ldr w14, [x14, #0x44]
+    cbnz w14, 2f
+    add w12, w12, #1
+    cmp x11, x24
+    b.lo 2f
+    add w13, w13, #1
+2:  add x11, x11, #1
+    cmp x11, #16
+    b.ne 1b
+    ldr w14, [x21, #0x180]              /* recorded racers */
+    add w14, w14, w12
+    cmp w14, #16
+    b.ls 9f                             /* the other seats are enough */
+    sub w14, w14, #16                   /* seats to borrow: the last ones */
+    cmp w13, w14
+    b.hi 9f
+    adrp x10, mk8_v3ge
+    add x10, x10, :lo12:mk8_v3ge
+    GE_BUMP x10, GE_REPLAY_SEATS, w11
+    mov w9, #1
+9:  ret
+.size mk8_hook_v3ge_replay_seat, .-mk8_hook_v3ge_replay_seat

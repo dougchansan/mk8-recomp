@@ -41,6 +41,8 @@ SITES = {
     0x17A98: 4, 0x17A9C: 4,
     # Racer-position helper view slot.
     0xD0CD8: 4,
+    # Replay loader: the local-seat test.
+    0x87A628: 4,
     0x406DB8: 4,
     0x406C7C: 4,
     0x8CE11C: 4,
@@ -430,7 +432,7 @@ for _site in _status['hooks']:
 SITES.update({address: 4 for address in STATUS_SITES})
 # SHA-256 of the original bytes of every patch location, concatenated in address order. It pins all of them as strongly
 # as the bytes themselves would, without this repo carrying any original word: the words are read from the user's dump.
-SITES_SHA256 = 'e625407525eb1569cf74c5dcca1a8cfc901fd33deea6b5b5f5e1e7324a20565d'
+SITES_SHA256 = '16b33a08e8ca6b1675d3feb0c5cfaf7279be9ea9683872ad583614425f0f9532'
 
 
 class _DumpWords(Mapping):

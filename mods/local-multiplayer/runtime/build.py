@@ -719,6 +719,7 @@ V3GE_SEATS = (0x551A08, 0x551BA0, 0x552088, 0x552E9C, 0x553158, 0x5534D8, 0x553A
 V3GE_SLOT_WRITERS = (0x551A44, 0x551A70, 0x551A8C, 0x551AA4)
 V3GE_SLOT_READERS = (0x551BE0, 0x552110, 0x552F24, 0x553034)
 V3GE_SITES = (
+    (0x87A628, 'mk8_hook_v3ge_replay_seat'),
     *((site, f'mk8_hook_v3ge_seat_{site:X}') for site in V3GE_SEATS),
     *((site, f'mk8_hook_v3ge_slot_{site:X}') for site in V3GE_SLOT_WRITERS + V3GE_SLOT_READERS),
     (0x3A8528, 'mk8_hook_v3ge_voice_d'), (0x3A8538, 'mk8_hook_v3ge_voice_play'))
@@ -736,7 +737,7 @@ V3GE_SPECS = (
     ('voice_skip_mismatch', 'u32', 1, 0x64), ('voice_skip_vtable', 'u32', 1, 0x68), ('voice_last_type', 'u32', 1, 0x6C),
     ('voice_last_idx', 'u32', 1, 0x70), ('voice_last_count', 'u32', 1, 0x74), ('view_fb_bad', 'u32', 1, 0x78),
     ('view_fb_count', 'u32', 1, 0x7C), ('view_last_k', 'u32', 1, 0x80), ('view_last_type', 'u32', 1, 0x84),
-    ('view_kd_count', 'u32', 1, 0x88))
+    ('view_kd_count', 'u32', 1, 0x88), ('replay_seats', 'u32', 1, 0x8C))
 V3GE_SIZE = 0x90
 V3GE_ENTRIES = (*(symbol for _site, symbol, *_ in V3GE_SITES), *V3GE_REPOINTED.values(), 'mk8_hook_v3ge_voice_resume',
                 'mk8_hook_v3ge_voice_d_native', 'mk8_hook_v3ge_voice_play_native', 'mk8_v3ge_voice_d')
@@ -1295,7 +1296,7 @@ def main():
     run(LD, '-m', 'aarch64elf', '-static', '--no-undefined', '--wrap=mk8_autoready_bound', '--wrap=mk8_c12_frame',
         '--wrap=mk8_cs2_pick', '--wrap=mk8_cs2_count', '--wrap=mk8_s2_guard', '--wrap=mk8_c7s1_tick',
         '--wrap=mk8_c7s1_poll_high', '--wrap=mk8_s2_desc', '--wrap=mk8_c12_geometry', '--wrap=mk8_v3_stand_place', '--wrap=mk8_v3f_camera', '--wrap=mk8_c12_owner_count',
-        '--wrap=mk8_v3h_gate', '--wrap=mk8_v3e_layers',
+        '--wrap=mk8_v3h_gate', '--wrap=mk8_v3e_layers', '--wrap=mk8_valid_pre',
         *(f'--wrap={helper}' for helper in V3B_WRAPPED),
         '-T', ROOT / 'module.ld',
         OUT / 'start.o', OUT / 'guest.o', OUT / 'hooks.o',
@@ -1635,7 +1636,8 @@ def main():
     assert sym['mk8_hook_scene_valid_call'] == start + 8 * 4
     assert words[:6] == (0xA9BD7BFD, 0x910003FD, 0xA90107E0, 0xAA1303E2,
                          0x2A1603E3, 0x2A1703E4)        # x19 -> x2, w22 -> w3, w23 -> w4
-    assert decode_call(words[6], start + 6 * 4) == sym['mk8_valid_pre']
+    # V3-pads: --wrap=mk8_valid_pre, the wrapper drops P8's left-over table entry and calls the original.
+    assert decode_call(words[6], start + 6 * 4) == sym['__wrap_mk8_valid_pre']
     assert words[7] == 0xA94107E0                       # ldp x0, x1, [sp, #0x10]: unchanged args
     assert decode_call(words[8], start + 8 * 4) == to_module(0x8CE75C)
     assert words[9:15] == (0xF90013E0, 0x2A0003E2, 0xA94107E0, 0xAA1303E3,
@@ -2485,7 +2487,7 @@ def main():
             *V3GE_ENTRIES, *V3DL_ENTRIES,
             'mk8_hook_v3w_register', 'mk8_hook_v3w_cell', 'mk8_hook_v3w_player', 'mk8_hook_v3w_scale', 'mk8_hook_v3w_pause', 'mk8_v3w_register', 'mk8_v3w_player', 'mk8_v3w_scale', 'mk8_v3w_close', 'mk8_v3w_pause',
             'mk8_hook_v3w_records', 'mk8_hook_v3w_select', 'mk8_v3w_records', 'mk8_hook_v3w_padcolour', 'mk8_hook_v3w_hudcolour', 'mk8_hook_v3w_start', 'mk8_hook_v3w_update', 'mk8_v3w_start', 'mk8_v3w_update',
-            'mk8_v3q_tab98', 'mk8_v3q_taba0', 'mk8_v3q_taba8',
+            'mk8_v3q_tab98', 'mk8_v3q_taba0', 'mk8_v3q_taba8', '__wrap_mk8_valid_pre',
             'mk8_v3z_ctor', 'mk8_v3z_create', 'mk8_v3z_lookup', 'mk8_v3z_preload', 'mk8_hook_v3z_entry', 'mk8_hook_v3z_refcount', 'mk8_v3z_tick', 'mk8_hook_v3z_mark', 'mk8_v3z_entry', 'mk8_v3z_refcount', 'mk8_v3z_mark',
             'mk8_v3z_ctor_p4', 'mk8_v3z_create_p4', 'mk8_v3z_lookup_p4', 'mk8_v3z_preload_p4', 'mk8_hook_v3z_entry_p4', 'mk8_hook_v3z_refcount_p4', 'mk8_hook_v3z_mark_p4', 'mk8_v3z_ctor_p5', 'mk8_v3z_create_p5', 'mk8_v3z_lookup_p5', 'mk8_v3z_preload_p5', 'mk8_hook_v3z_entry_p5', 'mk8_hook_v3z_refcount_p5', 'mk8_hook_v3z_mark_p5',
             'mk8_v3z_ctor_p2', 'mk8_v3z_create_p2', 'mk8_v3z_lookup_p2', 'mk8_v3z_preload_p2', 'mk8_hook_v3z_release_p2', 'mk8_hook_v3z_mark_p2', 'mk8_v3z_ctor_p3', 'mk8_v3z_create_p3', 'mk8_v3z_lookup_p3', 'mk8_v3z_preload_p3', 'mk8_hook_v3z_release_p3', 'mk8_hook_v3z_mark_p3', 'mk8_v3z_release',
@@ -3899,7 +3901,7 @@ def main():
                      'fields': {name: {'offset': off, 'type': kind, 'count': count}
                                 for name, kind, count, off in V3GE_SPECS}},
         'switches': {'mk8_v3ge_off': '1 = package 431 behaviour: award count capped at 4, replay voice skipped for 5..8 humans, '
-                                     'view target without the slot-count bound'},
+                                     'view target without the slot-count bound, replays get no local seat'},
         'sites': [{'main_offset': f'0x{site:x}', 'call': 'bl', 'symbol': symbol} for site, symbol in V3GE_SITES],
         'repointed': {f'0x{site:x}': symbol for site, symbol in V3GE_REPOINTED.items()},
         'dropped': [f'0x{site:x}' for site in V3GE_DROPPED],
@@ -3908,6 +3910,8 @@ def main():
         'voice': '5..8 humans (mk8_v3pg[0]): frame event count <= [rec+0x278]; event played only if Race or idx < [KD+0xC0], '
                  'slot/D chain sane, [D+0x258] == slot and the slot vt+0x50 in main text',
         'view': 'null slot or vt+0x150 outside main text: slot 0 (any count); 5..8 humans: idx >= [KD+0xC0]: slot 0',
+        'replay': 'loader 0x87A4E8: the last local seats count as free while humans + recorded racers > 16 seats; the native '
+                  'restore 0x87A7D0 puts them back',
         'native_calls': {'current_sequence': '0x7f7ac0', 'sound_object': '0x142574', 'voice_play': '0xb135c'},
     }
     manifest['v3dl'] = {

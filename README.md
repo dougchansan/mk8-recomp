@@ -2,7 +2,7 @@
 
 Mario Kart 8 Deluxe on PC, three ways:
 
-- **Local multiplayer for 2–8 players** in one race, on one screen. This is a mod for the Switch game, played in the suyu emulator. Version 1.1.1 is the current source.
+- **Local multiplayer for 2–8 players** in one race, on one screen. This is a mod for the Switch game, played in the suyu emulator. Version 1.1.2 is the current source.
 - **A static recompiler inside suyu.** It translates the game's AArch64 code to native x86-64 ahead of time. It reached 56–60 FPS in September 2026, and its releases live in the suyu fork.
 - **A standalone native runtime**: recompiled CPU code with native graphics, audio, input and storage, without the emulator. Native runtime 0.1.1 is a source-only recipe: you build the game from your own dump. It is still in development and has no download.
 
@@ -12,7 +12,7 @@ This repository is `dougchansan/mk8-recomp`.
 
 | Track | State | Details |
 |---|---|---|
-| Local multiplayer mod | **1.1.1**: 2–8 players tested in suyu | [below](#local-multiplayer-28-players) |
+| Local multiplayer mod | **1.1.2**: 2–8 players tested in suyu | [below](#local-multiplayer-28-players) |
 | Static recompiler in suyu | v0.0.11 (September 2026); no longer developed here | [below](#static-recompiler-in-suyu-historical) |
 | Native runtime | **0.1.1** source recipe: single-player Grand Prix races at about 60 FPS on a discrete AMD GPU and finish on an integrated one; 5–8 players far from full speed | [below](#native-runtime-in-development) |
 
@@ -46,6 +46,8 @@ Build: see [`BUILD.md`](mods/local-multiplayer/BUILD.md) (LLVM, Python 3.12 and 
 - 5–8 players is local split-screen only. Online, Wireless and LAN Play keep the game's own limit of one or two players per console. LAN Play behaves as it does without the mod; no LAN race between two machines was played.
 - The award ceremony keeps the game's single podium camera.
 - Linux was tested on one machine (RTX 3090) at 4–8 players; at 8 players races ran at about 27–42 FPS. macOS hosts are not tested.
+
+**1.1.2 changes:** players 5–8 now get what players 1–4 have at character and kart select: discs under the karts, part icons, part names, a glider that follows the choice, and a mark on the chosen character. Their button presses no longer clash with those of players 1–4. All views open a race together, and a smaller race after a bigger one gets the right screen layout. Without the Booster Course Pass, players 5–8 no longer get stuck after picking one of its racers.
 
 **1.1.1 changes:** fixes two 1.1.0 bugs. The replay after a cup could crash the game with 5–8 players, and a second 8-player cup in the same session got stuck at character select.
 

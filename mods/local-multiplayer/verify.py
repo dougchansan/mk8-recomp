@@ -31,6 +31,12 @@ SITES = {
     # V3-pause-owner: the dialog page's B cancel descriptor read. V3-dialog-layer: the dialog page open's unused getter call.
     0x49DE38: 4,
     0x49D418: 4,
+    # V3-turntables: the menu row owner's init, setup and update calls.
+    0x425B90: 4, 0x426010: 4, 0x42624C: 4,
+    # V3-parts-icons: the four calls of the part icon load at the end of character select.
+    0x4BB2F0: 4, 0x4BB320: 4, 0x4BB34C: 4, 0x4BB360: 4, 0x40C3D8: 4,
+    # V3-cell-mark: three tests in the character cell's look functions.
+    0x43B77C: 4, 0x43B654: 4, 0x43B6D0: 4,
     # RecorderVoice playback entry and its two calls.
     0x3A8484: 4, 0x3A8528: 4, 0x3A8538: 4,
     # Award evaluator setup, the evaluators' seat reads and status-slot addresses.
@@ -173,6 +179,7 @@ SITES = {
     0x4C28BC: 4,
     0x4C2948: 4,
     0x4C2A0C: 4,
+    0x4C2A68: 4,
     0x4C2DBC: 4,
     0x4C2EA4: 4,
     0x4C3C20: 4,
@@ -336,6 +343,11 @@ SITES = {
     # Cell::Decide 0x435A34 at 0x435A84.
     0x8C4660: 4,
     0x435A84: 4,
+    # DLC pick: the row unlock after a refused pick, in the scene's page-closed handler.
+    0x4B93C4: 4,
+    # ... and the two controller checks of the notice page (their descriptor getter calls).
+    0x492194: 4,
+    0x492550: 4,
     # C12 V2.1: the capacity literal the native instruction of M's view-director array in the M init 0xCEDC4 (0xCEE50), and the first word
     # the native instruction of the ctx record flipper 0x7F843C(ctx, k).
     0xCEE50: 4,
@@ -432,7 +444,7 @@ for _site in _status['hooks']:
 SITES.update({address: 4 for address in STATUS_SITES})
 # SHA-256 of the original bytes of every patch location, concatenated in address order. It pins all of them as strongly
 # as the bytes themselves would, without this repo carrying any original word: the words are read from the user's dump.
-SITES_SHA256 = '16b33a08e8ca6b1675d3feb0c5cfaf7279be9ea9683872ad583614425f0f9532'
+SITES_SHA256 = '54ac9d7f500af71fdf06d458bffabed6cf7a52b4afe49af9a518313df809802d'
 
 
 class _DumpWords(Mapping):

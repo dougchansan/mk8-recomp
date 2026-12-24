@@ -120,6 +120,7 @@ HOOKS = {
     0x4C28BC:('mk8_hook_v3_ps_4c28bc',True),
     0x4C2948:('mk8_hook_v3_ps_4c2948',True),
     0x4C2A0C:('mk8_hook_v3_ps_4c2a0c',True),
+    0x4C2A68:('mk8_hook_v3_row_4c2a68',True),                # the cancel's row: does the glider open again?
     0x4C2DBC:('mk8_hook_v3_ps_4c2dbc',True),
     0x4C2EA4:('mk8_hook_v3_ps_4c2ea4',True),
     0x4C3C20:('mk8_hook_v3_ps_4c3c20',True),
@@ -169,12 +170,12 @@ HOOKS = {
     0x4BA6B0:('mk8_hook_ready_bound',True),
     0x872348:('mk8_hook_applet_result',True),
     0xCB418:('mk8_hook_ctrl_tick',False),
-    0x4274DC:('mk8_hook_row_skip_4274dc',False),
-    0x4274E8:('mk8_hook_row_skip_4274e8',False),
-    0x4274F0:('mk8_hook_row_skip_4274f0',False),
-    0x4274F8:('mk8_hook_row_skip_4274f8',False),
-    0x42750C:('mk8_hook_row_skip_42750c',False),
-    0x42752C:('mk8_hook_row_skip_42752c',False),
+    0x4274DC:('mk8_hook_v3tt_row_4274dc',False),
+    0x4274E8:('mk8_hook_v3tt_row_4274e8',False),
+    0x4274F0:('mk8_hook_v3tt_row_4274f0',False),
+    0x4274F8:('mk8_hook_v3tt_row_4274f8',False),
+    0x42750C:('mk8_hook_v3tt_row_42750c',False),
+    0x42752C:('mk8_hook_v3tt_row_42752c',False),
     # C7-S0: entry guards on the character-select manager natives and the getter census.
     # Record only: every stub replays the displaced instruction and resumes at site + 4.
     0x8BF908:('mk8_hook_c7_8bf908',False),
@@ -370,6 +371,23 @@ HOOKS = {
     # V3-dialog-layer (runtime/v3_dialog_layer.S): the getter call of the dialog page open whose result is unused; the dialog
     # is put on layer 18 when its requester page is on a mod layer (13..0xFE), else back on 12, then the native getter runs.
     0x49D418:('mk8_hook_v3dl_open',True),
+    # V3-turntables (runtime/v3_turntables.c): the menu row owner's init, setup (a tail branch) and update, each running the
+    # native function and then the same step for the four extra rows of players 5..8. The six D1 row-thunk records above go to
+    # its stubs, which fall back to the D1 stubs.
+    0x425B90:('mk8_v3tt_init',True),
+    0x426010:('mk8_v3tt_setup',False),
+    0x42624C:('mk8_v3tt_update',True),
+    # V3-parts-icons (runtime/v3_parts_icons.c): the part icon load when character select is left: the cache's reset, the
+    # descriptor getter, the per-player request and the loader's start. Native at 1..4 players.
+    0x4BB2F0:('mk8_v3pi_begin',True),
+    0x4BB320:('mk8_v3pi_desc',True),
+    0x4BB34C:('mk8_v3pi_request',True),
+    0x4BB360:('mk8_v3pi_commit',True),
+    0x40C3D8:('mk8_v3pi_cache_init',True),                   # ... and the cache's constructor call
+    # V3-cell-mark (runtime/v3_cell_mark.c): a character cell keeps its chosen plate and its raised look for players 5..8 too.
+    0x43B77C:('mk8_v3cm_decided',True),
+    0x43B654:('mk8_v3cm_hovered',True),
+    0x43B6D0:('mk8_v3cm_hovered',True),
     # End-of-GP at 5..8 humans (runtime/v3_gp_end.S, V3-GP-end; re-pointed from runtime/v3_voice_guard.S). The RecorderVoice
     # playback entry (B record): 1..4 humans run natively; 5..8 skip a frame whose event count exceeds the recorder's capacity.
     0x3A8484:('mk8_hook_v3ge_voice',False),
@@ -419,6 +437,12 @@ HOOKS = {
     # native for R <= 4, for p < 4 and for any other pane class or scene.
     0x8C4660:('mk8_hook_s2d_gate',True),
     0x435A84:('mk8_hook_s2d_lock',True),
+    # The "buy the Booster Course Pass" notice closes on a refused pick: the row unlock clamps p >= 4 to row 0 (runtime/s2_pick.c).
+    0x4B93C4:('mk8_s2_refused',True),
+    # ... and the notice asks for a valid controller of each of the R players; the native getter serves index 4 with an entry that is
+    # not a player's and 5..7 with entry 0, so with R >= 5 the check never passed and the controller applet came back for ever.
+    0x492194:('mk8_extended_get_handle',True),
+    0x492550:('mk8_extended_get_handle',True),
     # C12 V2.1: the view directors Z of the race camera director M. 0xCEE50 is the capacity literal the native instruction of M's
     # view-director array in the M init 0xCEDC4 (one Z per unit): a BL to a stub that returns 6 with mk8_v21_on and five or six
     # humans, else the native 4, and keeps every other register and NZCV. 0x7F843C is the entry of the ctx record flipper,

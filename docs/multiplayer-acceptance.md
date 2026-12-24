@@ -65,6 +65,18 @@ Tested in suyu with the 450-record build (`subsdk1` `d7e4df38…`, `eight-player
 - Linux, 6 and 7 players: one full Mushroom Cup each in a fresh boot ended cleanly, with 12 of 12 racers in the clip and no guest exceptions. Two seats were lent at 6 players and three at 7. The grid was right in all four races of each cup: 3×2 at 6 players, and 4×2 with the spare race camera at 7.
 - Not tested: a raced second cup in one session on Windows or with 5, 6 or 7 players, macOS hosts, real hardware.
 
+### 1.1.2 (465 records, December 2026)
+
+The 465-record build is `subsdk1` `89d12fad…`, `eight-player.pchtxt` `35af1a40…`. The Windows tests below used the 462-record build before it (`1c835d47…`, `6abdbed6…`) or an earlier one. Details are in the private STATUS.
+- Windows (Radeon RX 9070 XT), the 462-record build: races with 8, then 4, then 8 players in one session, each with the right screen layout and no crash. A film of the 8-player opening shows all eight views fading in and swinging together.
+- Windows, the build before the opening-camera change (same 462 patch records): races with 8, 4, 8, 6, 5 and 4 players in one session, each with the right layout. With 8 players, every chosen character had its mark in the first and third rounds.
+- Windows, an earlier build (459 records): character select through driving at 4–8 players. At 8 players, all 76 part icons loaded, and the gliders of players 5–8 opened again after they cancelled.
+- Players 5–8 and the Booster Course Pass racers: three 8-player runs on the 462-record build stuck at character select, on a system without the pass. The game unlocked player 1's row instead of the row of the player who was refused, and its notice looked for a controller that players 5–8 did not have there. Three more records fix both. The game's own ownership check is unchanged.
+- Linux (Ubuntu 24.04, RTX 3090), 465 records, without the pass: one full 8-player Mushroom Cup in a fresh boot, with the notice shown and closed on the way. Four races, the replay and the award ceremony, then back at the menu, with no guest exceptions. The automatic screen check found all eight views at the start of three races and was unsure about the fourth.
+- Linux, 465 records: one full 4-player cup as a control, also with no guest exceptions.
+- Linux, 462 records: one full 5-player Mushroom Cup ended cleanly, with no guest exceptions.
+- Not tested: whole cups with 6 or 7 players on 1.1.2, the race opening in suyu with 6 or 7 players, the refused pick with 6 or 7 players, the same screens with the pass owned, macOS hosts, real hardware.
+
 ## Rooms/LAN and internet
 
 `room-transport-probe-20261116/README.txt` and `run.log` record a CPU-only localhost room-library harness: two members, distinct assigned IPs, eight byte-equal 1024-byte payloads across LDN ScanResp/Proxy UDP, both directions and unicast/broadcast, followed by clean leave. This bounded localhost transport pass does not establish gameplay, actual LDN service, multi-host LAN, internet/WAN, NAT traversal or retail NSO behavior.

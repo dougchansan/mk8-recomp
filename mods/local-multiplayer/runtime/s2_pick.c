@@ -20,12 +20,12 @@
  *     (mode, player) into ev_hist.
  *   - Guards: the mode 2 / mode 0 side effects of 0x4BBBAC that cannot serve p >= 4 are skipped and counted: the special
  *     character page push 0x4BC4DC, the record setter 0x420274, the 3D preview writes 0x13D234 / 0x13D2BC.
- *   - S2b, the ready machine: mk8_hi_status_step ports the cases 4, 5 and 6 of the scene status loop 0x4B985C for the sidecar
+ *   - S2b, the ready machine: mk8_hi_status_step ports the cases 4 to 7 of the scene status loop 0x4B985C for the sidecar
  *     status slots (scene + 0xA28 + 8k). It runs from the existing 0x4BA6B0 hook (the ready-count bound of 0x4BA610): the
  *     link wraps mk8_autoready_bound (--wrap), so the hook stub of C6 is untouched and every earlier record stays
  *     byte-identical. Around the C6 scaffold the wrapper holds mk8_dev_autoready at 0 and applies the scaffold's own writes
  *     itself for a slot that has not reached status 7 within 600 frames after players 1..4 are all at status 7 (the timed
- *     fallback), only while the master switch mk8_dev_autoready is nonzero.
+ *     fallback), only for a player without a placed cursor (one who has a cursor is still choosing) and only while the master switch mk8_dev_autoready is nonzero.
  *   - The C11 make_cursors call `0x8BE5AC(cursor + 0x30, 0)` hides the sidecar cursor it just made; the native builder makes
  *     no such call. Deleting it from c7s1.c would move every later stub, so this object undoes it: once per cursor, the
  *     first post-poll sets the visible bit again (`0x8BE5AC(cursor + 0x30, 1)`).
@@ -53,6 +53,7 @@
 #define S2_MAGIC UINT64_C(0x4d4b385332303031) /* "MK8S2001" */
 #define M4_VPTR UINT64_C(0x1278940)            /* the character-select scene class */
 #define FALLBACK_FRAMES 600u                   /* frames after players 1..4 are ready before the scaffold may act */
+#define PAD_CANCEL 4u                          /* B in the pad's newly pressed bits ([descriptor + 0x10]) */
 #define AUX_FRAMES 10                          /* status 6 lasts this many aux increments, then 7 */
 #define CELL_PANE_VPTR UINT64_C(0x12688e8)     /* vptr of the pane part (cell + 0x30) of the M4 character cells (ctor 0x43AAF8) */
 
@@ -165,6 +166,8 @@ extern volatile uint32_t mk8_autoready_pick[4][4];
 extern void *mk8_extended_get_handle(uint32_t player_index) __attribute__((visibility("hidden")));
 /* The sidecar row lock of S2-D (c7s1.c): the row of player p (4..7) of the manager, as the native 0x8C04B8 locks row p for p < 4. */
 extern uint32_t mk8_c7s1_lock(void *manager, uint32_t p) __attribute__((visibility("hidden")));
+/* The address of player p's sidecar row minus 0x28 (c7s1.c); an all-zero row when the manager has none. */
+extern uintptr_t mk8_c7s1_row(void *manager, uint32_t p, uintptr_t native) __attribute__((visibility("hidden")));
 /* The C6 ready-count bound and scaffold: the link wraps it (--wrap=mk8_autoready_bound), so the unchanged hook stub of
  * 0x4BA6B0 calls mk8_s2_ready_bound and this is the original. */
 extern uint32_t __real_mk8_autoready_bound(void *scene, void *owner, uint32_t n) __attribute__((visibility("hidden")));
@@ -175,6 +178,7 @@ extern volatile uint8_t mk8_cs1_bytes[] __asm__("mk8_cs1") __attribute__((visibi
 static struct {
     uintptr_t mgr;
     int32_t sel;
+    uint32_t activated;            /* low word of the row's activation count at the latest step */
 } em[4];
 static uintptr_t unhide_ptr[4];
 
@@ -345,20 +349,24 @@ EXPORT void *mk8_s2_desc_ev(uint32_t p, uintptr_t ev, uintptr_t scene) {
 
 /* 0x8C472C: IsSelected(pane, p) for p >= 4, answered from the sidecar row of the pane's manager (state >= 3 and selected ==
  * [pane + 0x68]; the native clamps p to row 0). 0: not served (the stub calls the native), 1: false, 2: true. Served when the
- * pane's own scene [pane + 0x20] is the M4 scene (S2-D), 5 <= R <= 8 and p < R. */
+ * pane's own scene [pane + 0x20] is the M4 scene (S2-D), 5 <= R <= 8, p < R and the pane's manager has sidecar rows (every
+ * manager without them shares one idle row, so rows 4 and 5 are then not 0x20 apart).
+ * The live rows are read, not C7-S1's telemetry of the latest polled manager: character select polls a second manager between
+ * the grid's poll and the grid's triggers, so that test refused every call and the native answered from player 1's row. Player
+ * 5's A then ran the decide of player 1's cell: the white plate appeared on player 1's character (MEASURED, native runtime). */
 EXPORT uint32_t mk8_s2_isel(uintptr_t pane, uint32_t p) {
     mk8_s2_block *b = block();
-    uintptr_t mgr;
+    uintptr_t mgr, row;
     uint32_t k = p - 4, result;
     if (p < 4 || p > 7 || !ok((const void *)pane) || !gate_scene(ptr_at(pane, 0x20), p)) {
         return 0;
     }
     mgr = ptr_at(pane, 0x60);
-    if (!ok((const void *)mgr) || mgr != cs1_ptr(MK8_S2_CS1_POLL_LAST_MGR)) {
+    if (!ok((const void *)mgr) || mk8_c7s1_row((void *)mgr, 5, 0) - mk8_c7s1_row((void *)mgr, 4, 0) != 0x20) {
         return 0;
     }
-    result = (int32_t)cs1_u32(MK8_S2_CS1_ROW_STATE + 4 * k) >= 3 &&
-             cs1_u32(MK8_S2_CS1_ROW_SEL + 4 * k) == u32_at(pane, 0x68);
+    row = mk8_c7s1_row((void *)mgr, p, 0) + 0x28;
+    result = (int32_t)u32_at(row, 0) >= 3 && u32_at(row, 8) == u32_at(pane, 0x68);
     if (!top_is_m4()) {                /* telemetry only: the old gate would have refused this call */
         b->top_is_m4_false++;
     }
@@ -456,8 +464,12 @@ static void emit_step(mk8_s2_block *b, uintptr_t mgr, uint32_t k, uint32_t p, ui
                       uintptr_t vector) {
     uintptr_t new_pane, old_pane, table;
     uint32_t bits = cs1_u32(MK8_S2_CS1_BITS_LAST + 4 * k);
-    if (em[k].mgr != mgr) {
+    uint32_t activated = cs1_u32(MK8_S2_CS1_ACTIVATED + 8 * k);
+    /* A new visit to the screen resets and activates the row within one poll, so its idle state is never seen here. Without the
+     * count, a player whose cell is the one of the last visit sent no enter event and kept the racer a CPU had in that seat. */
+    if (em[k].mgr != mgr || em[k].activated != activated) {
         em[k].mgr = mgr;
+        em[k].activated = activated;
         em[k].sel = -1;
         b->emit_last_sel[k] = 0xffffffffu;
     }
@@ -569,7 +581,60 @@ static uint32_t status_of(uintptr_t scene, uint32_t i) {
     return i < 4 ? u32_at(scene, 0x904 + 8u * i) : u32_at(scene, 0xa28 + 8u * (i - 4));
 }
 
-/* A C port of the cases 4, 5 and 6 of the scene status loop 0x4B985C for the sidecar status slots (scene + 0xA28 + 8k, aux
+/* The reverse of the row lock: what the native cell cancel does for players 1..4 (0x8C0548 on the row, then the cell's own reset).
+ * The native cancel clamps p >= 4 to row 0 and would unlock player 1, so the cell is called with player -1, which makes it leave the
+ * rows alone, and the sidecar row is unlocked here: 6 -> 5, 7 -> 3 without a cursor size and 4 with one. */
+static void unlock_row(uintptr_t mgr, uint32_t p) {
+    uintptr_t row, vector, pane, vtable, cancel;
+    uint32_t state, selected;
+    if (!ok((const void *)mgr)) {
+        return;
+    }
+    row = mk8_c7s1_row((void *)mgr, p, 0) + 0x28;
+    state = u32_at(row, 0);
+    if (state != 6 && state != 7) {
+        return;
+    }
+    put_u32(row, 0, state == 6 ? 5 : (u32_at(row, 0xc) == 0xffffffffu ? 3 : 4));
+    selected = u32_at(row, 8);
+    vector = ptr_at(mgr, 0x18);
+    pane = ok((const void *)vector) && selected < u32_at(mgr, 0x10) ? ptr_at(vector, 8u * selected) : 0;
+    vtable = ok((const void *)pane) ? ptr_at(pane, 0) : 0;
+    cancel = ok((const void *)vtable) ? ptr_at(vtable, 0x28) : 0;
+    if (cancel) {
+        ((void (*)(uintptr_t, uint32_t))cancel)(pane, 0xffffffffu);
+    }
+}
+
+/* 0x4B93C4, in place of 0x8CAD28(scene, p): the "buy the Booster Course Pass" notice closed, and the player whose pick it refused may
+ * choose again. The game's own answer about the racer is not touched: it has already put the status back to 3 and the "may choose" bit
+ * on, for every player. Only its row unlock clamps p >= 4 to row 0, so the row that mk8_s2d_lock had locked stayed locked: the cell
+ * kept its plate, the player could not move off it, and each new A ran the same refused pick. It also took player 1's plate away when
+ * player 1 had already chosen. Players 1..4 and every other scene: the native call. */
+EXPORT void mk8_s2_refused(uintptr_t scene, uint32_t p) {
+    if (p < 4 || p > 7 || !gate_scene(scene, p)) {
+        NATIVE(void (*)(uintptr_t, uint32_t), 0x8cad28)(scene, p);
+        return;
+    }
+    unlock_row(ptr_at(scene, 0x1b0), p);
+}
+
+/* Player p (4..7) takes the pick back with B, as case 7 of the native status loop does for players 1..4: status 3 (choosing), the
+ * player's "may choose" bit, the row and its cell, the racer's animation (0x14B318, the reverse of 0x14B27C) and the cancel sound.
+ * The native loop has this case only in phase 4 and while 0x4B1398 is false. */
+static void take_back(uintptr_t scene, uint32_t p) {
+    uintptr_t desc = (uintptr_t)mk8_extended_get_handle(p);
+    if (!desc || !(u32_at(desc, 0x10) & PAD_CANCEL) || (NATIVE(uint32_t (*)(void), 0x4b1398)() & 1)) {
+        return;
+    }
+    put_u32(scene, 0xa28 + 8u * (p - 4), 3);
+    put_u32(scene, 0x1a8, u32_at(scene, 0x1a8) | (1u << p));
+    unlock_row(ptr_at(scene, 0x1b0), p);
+    NATIVE(void (*)(uint32_t), 0x14b318)(p);
+    NATIVE(void (*)(uintptr_t, uintptr_t, uint32_t), 0x8c78c)(main_base() + 0xed879f, main_base() + 0xeea07f, p);
+}
+
+/* A C port of the cases 4, 5, 6 and 7 (take_back) of the scene status loop 0x4B985C for the sidecar status slots (scene + 0xA28 + 8k, aux
  * word +4): 4 -> 1 when 0x14A704(p) holds; 5 -> 6 (aux 0, 0x14B27C(p)) when [page 0x88 + k + 0x120] is 2 or less or 8 or
  * more; 6: the aux word counts to 10, then 7. Status 3 arrives through 0x4B54A4 and status 5 through the 0x4BBEBC shim
  * (the decide event), as for players 1..4. Runs for M4 scene, 5 <= R <= 8 and [scene + 0x120] in {4, 6}, as the native loop
@@ -620,6 +685,8 @@ EXPORT void mk8_hi_status_step(void *scene_pointer) {
                 put_u32(scene, 0xa28 + 8u * k, 7);
                 b->native_ready[k]++;
             }
+        } else if (status == 7 && phase == 4) {
+            take_back(scene, p);
         }
         b->st_aux[k] = u32_at(scene, 0xa2c + 8u * k);
     }
@@ -657,6 +724,9 @@ static void ready_frame(mk8_s2_block *b, uintptr_t scene, uint32_t r, uint32_t m
     mk8_hi_status_step((void *)scene);
     for (k = 0; k + 4 < r; ++k) {
         if (status_of(scene, 4 + k) == 7 || b->humans_ready_frames < FALLBACK_FRAMES) {
+            continue;
+        }
+        if (cs1_u32(MK8_S2_CS1_ROW_STATE + 4 * k) >= 3) {   /* the player has a cursor and is still choosing: wait, as the game does */
             continue;
         }
         if (!master) {

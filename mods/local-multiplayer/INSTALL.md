@@ -1,4 +1,4 @@
-# MK8D Local Multiplayer 1.1.1
+# MK8D Local Multiplayer 1.1.2
 
 Two to eight local players in one race of Mario Kart 8 Deluxe, on one screen: 2–4 players use the game's own layouts; 5–6 players a 3×2 grid and 7–8 players a 4×2 grid, as on Nintendo Switch 2. With five or seven players, the spare cell shows a rotating race camera.
 
@@ -37,6 +37,27 @@ Choose **Multiplayer** on the main menu and pick 2P–8P. When the controller wi
 - Only update 4.0.0 of the Switch 1 game.
 - The award ceremony keeps the game's single podium camera.
 - 5–8 players is local split-screen only. Online Play, Wireless Play and LAN Play keep the game's own limit of one or two players per console. LAN Play still unlocks (L + R + left stick on the main menu) and behaves as it does without the mod; no LAN race between two machines was played in testing.
+
+## Changes in 1.1.2
+
+Character and kart select, players 5–8:
+- Their karts stand on turntable discs, as those of players 1–4 do.
+- The body and glider icons of their characters show. With 6–8 players, player 1's own standard body icon could also be missing before.
+- The part name and the glider on the kart follow the part they point at, and the glider opens again after they take a choice back.
+- The white "chosen" mark appears on the character they picked. Before, player 5's pick marked player 1's character.
+- Their button presses no longer get lost or blocked when a player 1–4 presses or picks at the same moment, and B takes a pick back.
+- Their cursors use the Switch 2 colours, purple for player 7 and orange-red for player 8.
+- On a second visit after a race with fewer players, their stands show their own racers again.
+
+- Without the Booster Course Pass, players 5–8 can choose again after they pick one of its racers. Before, the notice came back again and again, or left that player stuck.
+
+Race:
+- All views fade in together and swing round the karts when a race opens. Before, players 5–8 saw the driving camera at once.
+- A race with 2–4 players after one with 5–8 uses its own screen layout again.
+
+Tested on Linux: one 8-player cup and one 4-player cup, from character select to the menu after the award ceremony, with no crash. A 5-player cup also ended cleanly, on the build before the Booster Course Pass fix.
+
+Not tested on 1.1.2: whole cups with 6 or 7 players, the Booster Course Pass fix with the pass owned, macOS, and a real Switch.
 
 ## Changes in 1.1.1
 

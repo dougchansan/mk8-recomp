@@ -328,18 +328,45 @@ static void top_entry(uintptr_t rlm, uint32_t e, uint32_t x0, uint32_t x1) {
     put_u32(rlm, 0xa84 + 16 * e, opaque(0x44340000u));                   /* 720 */
 }
 
+/* The game's own layout-2 entries 4..7. The table outlives the race and the game fills it only once, so without this a race
+ * of two to four players after one of five to eight kept the larger grid's cells (seen live: four views in the top row).
+ * Saved before the first write, put back at the first layout event with one to four humans.
+ * V3-stands saves and restores the same table's entries 8..11 (measured, m5-v52), so the two never overlap. */
+static uint32_t race_cells[16];
+static uint32_t race_cells_saved;
+
+static void keep_race_cells(uintptr_t rlm, uint32_t n) {
+    uint32_t k;
+    if (!ok(rlm) || ptr_at(rlm, 0x18) != rlm) {
+        return;
+    }
+    if (n - 5u <= 3u) {
+        if (!race_cells_saved && u32_at(rlm, 0xbd8) == 2) {
+            for (k = 0; k < 16; ++k) {
+                race_cells[k] = u32_at(rlm, 0xa78 + 4 * k);
+            }
+            race_cells_saved = 1;
+        }
+    } else if (n - 1u <= 3u && race_cells_saved) {
+        for (k = 0; k < 16; ++k) {
+            put_u32(rlm, 0xa78 + 4 * k, race_cells[k]);
+        }
+        race_cells_saved = 0;
+    }
+}
+
 EXPORT void mk8_v3g_geometry(void *rlm_pointer, uint32_t hook) {
     uintptr_t rlm = (uintptr_t)rlm_pointer, main = main_base(), r;
     uint32_t n;
+    r = ptr_at(main, 0x12fc388);
+    n = humans(ok(r) ? ptr_at(r, 0) : 0);
+    keep_race_cells(rlm, n);
     __real_mk8_c12_geometry(rlm_pointer, hook);
     mk8_v3e_hide();          /* a layout event: V3-view78's layers go hidden until its next frame shows them */
     if (mk8_v3g_off || mk8_c12_v1_off || !mk8_c12_v2_on || !ok(rlm) || ptr_at(rlm, 0x18) != rlm || u32_at(rlm, 0xbd8) != 2
         || u32_at(rlm, 0xbdc) != 0x3f800000u) {
         return;
     }
-    r = ptr_at(main, 0x12fc388);
-    r = ok(r) ? ptr_at(r, 0) : 0;
-    n = humans(r);
     if (n - 7u > 1u) {
         return;
     }

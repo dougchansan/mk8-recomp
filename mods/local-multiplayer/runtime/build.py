@@ -711,6 +711,71 @@ V3DL_SPECS = (
     ('lowered', 'u64', 1, 0x30), ('kept', 'u64', 1, 0x38), ('last_req', 's32', 1, 0x40), ('last_req_layer', 'u32', 1, 0x44))
 V3DL_SIZE = 0x50
 V3DL_ENTRIES = ('mk8_hook_v3dl_open', 'mk8_hook_v3dl_open_native_b', '__wrap_mk8_v3e_layers', 'mk8_v3dl_open')
+# V3-turntables (runtime/v3_turntables.c, v3_turntables.S): four more turntable rows for players 5..8, driven by the game's own
+# row methods. Three new records on the row owner's init, setup and update; the six D1 records are re-pointed to stubs that
+# redirect rows 4..7 and otherwise tail-branch to the D1 stubs.
+V3TT_SITES = ((0x425B90, 'mk8_v3tt_init', 'bl', 0x42FFE8), (0x426010, 'mk8_v3tt_setup', 'b', 0x4300C4),
+              (0x42624C, 'mk8_v3tt_update', 'bl', 0x4301F4))
+V3TT_ROWS = tuple((site, f'mk8_hook_v3tt_row_{site:x}') for site, _ in M5A_ROW_THUNKS)
+# The last stub replays the first word of 0x430CEC, the thunk's target, and resumes behind the race backing's record there.
+V3TT_RESUMES = {site: site + 4 if site != 0x42752C else 0x430CF0 for site, _ in V3TT_ROWS}
+M5A_RESUMES.update({f'{symbol}_resume': V3TT_RESUMES[site] for site, symbol in V3TT_ROWS})
+V3TT_SPECS = (
+    ('magic', 'u64', 1, 0x00), ('version', 'u32', 1, 0x08), ('gate', 'u32', 1, 0x0C), ('owner', 'u64', 1, 0x10),
+    ('view_base', 'u64', 1, 0x18), ('redirects', 'u64', 6, 0x20), ('rows', 'u64', 1, 0x50), ('refuse', 'u32', 1, 0x58),
+    ('state', 'u32', 1, 0x5C), ('builds', 'u32', 1, 0x60), ('refusals', 'u32', 1, 0x64), ('scene_count', 's32', 1, 0x68),
+    ('scene_capacity', 's32', 1, 0x6C), ('resident_before', 'u64', 1, 0x70), ('resident_after', 'u64', 1, 0x78),
+    ('current_before', 'u64', 1, 0x80), ('current_after', 'u64', 1, 0x88), ('updates', 'u64', 1, 0x90), ('shows', 'u64', 1, 0x98),
+    ('hides', 'u64', 1, 0xA0), ('wanted', 'u32', 1, 0xA8), ('actual', 'u32', 1, 0xAC), ('last_r', 'u32', 1, 0xB0),
+    ('last_layout', 'u32', 1, 0xB4), ('scene_count_after', 's32', 1, 0xB8), ('native_shown', 'u32', 1, 0xBC),
+    ('resident_native', 'u64', 1, 0xC0), ('rows_loaded', 'u32', 1, 0xC8), ('row_taken', 'u32', 4, 0xD0))
+V3TT_SIZE = 0xE0
+V3TT_ENTRIES = (*(symbol for _, symbol in V3TT_ROWS), *(f'{symbol}_resume' for _, symbol in V3TT_ROWS),
+                *(symbol for _, symbol, *_ in V3TT_SITES))
+# V3-parts-icons (runtime/v3_parts_icons.c): the per-character body and glider icons of players 5..8, loaded when character select
+# is left. Four call records in one function and the cache's constructor call, each with its native target.
+V3PI_SITES = ((0x4BB2F0, 'mk8_v3pi_begin', 0x40C0F0), (0x4BB320, 'mk8_v3pi_desc', 0x8CF66C),
+              (0x4BB34C, 'mk8_v3pi_request', 0x410238), (0x4BB360, 'mk8_v3pi_commit', 0x40C02C),
+              (0x40C3D8, 'mk8_v3pi_cache_init', 0x40BAC8))
+V3PI_SPECS = (
+    ('magic', 'u64', 1, 0x00), ('version', 'u32', 1, 0x08), ('active', 'u32', 1, 0x0C), ('cache', 'u64', 1, 0x10),
+    ('begins', 'u32', 1, 0x18), ('commits', 'u32', 1, 0x1C), ('last_r', 'u32', 1, 0x20), ('players', 'u32', 1, 0x24),
+    ('player_mask', 'u32', 1, 0x28), ('current', 'u32', 1, 0x2C), ('chara', 'u32', 8, 0x30), ('variant', 'u32', 8, 0x50),
+    ('body', 'u32', 8, 0x70), ('glider', 'u32', 8, 0x90), ('wanted', 'u32', 1, 0xB0), ('queued', 'u32', 1, 0xB4),
+    ('dropped', 'u32', 1, 0xB8), ('refuse', 'u32', 1, 0xBC), ('units', 'u32', 1, 0xC0), ('swapped', 'u32', 1, 0xC4),
+    ('parent_room', 'u64', 1, 0xC8), ('big', 'u64', 3, 0xD0), ('native', 'u64', 3, 0xE8), ('native_cap', 'u32', 1, 0x100),
+    ('home', 'u64', 1, 0x108),
+    ('made', 'u32', 1, 0x104), ('parent_low', 'u64', 1, 0x110), ('parent_now', 'u64', 1, 0x118),
+    ('cache_inits', 'u32', 1, 0x120), ('absent', 'u32', 1, 0x124))
+V3PI_SIZE = 0x128
+V3PI_ENTRIES = tuple(symbol for _, symbol, _ in V3PI_SITES)
+# V3-parts-focus (runtime/v3_parts_focus.c): the cell events of a kart-part move of players 5..8, called by parts_poll; no record.
+V3PF_SPECS = (
+    ('magic', 'u64', 1, 0x00), ('version', 'u32', 1, 0x08), ('last_p', 'u32', 1, 0x0C), ('moves', 'u64', 1, 0x10),
+    ('leaves', 'u64', 1, 0x18), ('enters', 'u64', 1, 0x20), ('skips_off', 'u64', 1, 0x28), ('skips_model', 'u64', 1, 0x30),
+    ('skips_pane', 'u64', 1, 0x38), ('kind', 'u32', 4, 0x40), ('glider', 'u32', 4, 0x50))
+V3PF_SIZE = 0x60
+V3PF_ENTRIES = ('mk8_v3pf_moved',)
+# V3-cell-mark (runtime/v3_cell_mark.c): the chosen plate and the raised look of a character cell count players 5..8 too. Three call
+# records in the cell's own look functions, each with its native target.
+V3CM_SITES = ((0x43B77C, 'mk8_v3cm_decided', 0x8BE83C), (0x43B654, 'mk8_v3cm_hovered', 0x8BE7B8),
+              (0x43B6D0, 'mk8_v3cm_hovered', 0x8BE7B8))
+V3CM_SPECS = (
+    ('magic', 'u64', 1, 0x00), ('version', 'u32', 1, 0x08), ('last_p', 'u32', 1, 0x0C), ('decide_calls', 'u32', 1, 0x10),
+    ('decide_kept', 'u32', 1, 0x14), ('hover_calls', 'u32', 1, 0x18), ('hover_kept', 'u32', 1, 0x1C))
+V3CM_SIZE = 0x20
+V3CM_ENTRIES = ('mk8_v3cm_decided', 'mk8_v3cm_hovered')
+# DLC pick (mk8_s2_refused in runtime/s2_pick.c): the pick refused by the Booster Course Pass notice frees the row of players 5..8.
+S2_REFUSED_SITE = (0x4B93C4, 'mk8_s2_refused', 0x8CAD28)
+# The notice's controller checks (one per player, 0..R-1): site -> the validity call that takes the descriptor.
+NOTICE_PAD_SITES = {0x492194: 0x4921FC, 0x492550: 0x4925B8}
+# V3-opening (runtime/v3_opening.c): the race opening's camera for players 5..8 and the fade over views 7 and 8. No site; the
+# link wraps the last step of the per-frame view work and the spare-director test.
+V3OP_SPECS = (
+    ('magic', 'u64', 1, 0x00), ('version', 'u32', 1, 0x08), ('started', 'u32', 1, 0x0C), ('openings', 'u32', 1, 0x10),
+    ('fader_moves', 'u32', 1, 0x14), ('frames', 'u32', 4, 0x18), ('kept_out', 'u32', 1, 0x28), ('fader_id', 'u32', 1, 0x2C))
+V3OP_SIZE = 0x30
+V3OP_ENTRIES = ('__wrap_mk8_v3e_frame', '__wrap_mk8_v3_is_spare_director')
 # V3-GP-end (runtime/v3_gp_end.c, v3_gp_end.S): the end-of-cup limits of package 431 lifted for 5..8 humans. The award count
 # record 0x5519E4, the voice entry 0x3A8484 and the view-target record 0xD0CD8 are re-pointed from v3_voice_guard.S; seven D[i]
 # reads, eight status-slot addresses and the two calls of the voice playback are new BL records; the tier-loop REPLACEMENTS and
@@ -999,7 +1064,7 @@ S2_SPECS = (
 )
 S2_LAYOUT_WORDS = 2 + len(S2_SPECS)
 # Offsets of the C7-S1 block mk8_cs1 that S2 reads (runtime/s2_layout.h MK8_S2_CS1_*); asserted against CS1_SPECS below.
-S2_CS1_OFFSETS = {'poll_last_mgr': 0x028, 'bits_last': 0x1B0, 'row_state': 0x1D0, 'row_sel': 0x1E0, 'cursor_ptr': 0x238}
+S2_CS1_OFFSETS = {'poll_last_mgr': 0x028, 'activated': 0x150, 'bits_last': 0x1B0, 'row_state': 0x1D0, 'row_sel': 0x1E0, 'cursor_ptr': 0x238}
 # mk8_cur schema: (name, kind, count, offset) in the order of the compiled `mk8_cur_layout` words
 # (guest.c) after its two header words; `ring` and `hist` are 16-byte structs.
 CUR_MAGIC = 0x4D4B384355523031  # "MK8CUR01"
@@ -1281,6 +1346,17 @@ def main():
     run(CLANG, *common, '-mgeneral-regs-only', '-c', ROOT / 'v3_gp_end.c', '-o', OUT / 'v3_gp_end.o')
     run(CLANG, *common, '-c', ROOT / 'v3_dialog_layer.S', '-o', OUT / 'v3_dialog_layer_hooks.o')
     run(CLANG, *common, '-mgeneral-regs-only', '-c', ROOT / 'v3_dialog_layer.c', '-o', OUT / 'v3_dialog_layer.o')
+    # V3-turntables (discs for players 5..8); appended for stable text entries.
+    run(CLANG, *common, '-c', ROOT / 'v3_turntables.S', '-o', OUT / 'v3_turntables_hooks.o')
+    run(CLANG, *common, '-mgeneral-regs-only', '-fno-jump-tables', '-c', ROOT / 'v3_turntables.c', '-o', OUT / 'v3_turntables.o')
+    # V3-parts-icons (body and glider icons for players 5..8); appended for stable text entries.
+    run(CLANG, *common, '-mgeneral-regs-only', '-fno-jump-tables', '-c', ROOT / 'v3_parts_icons.c', '-o', OUT / 'v3_parts_icons.o')
+    # V3-parts-focus (strip and glider of players 5..8 follow their cell); appended for stable text entries.
+    run(CLANG, *common, '-mgeneral-regs-only', '-fno-jump-tables', '-c', ROOT / 'v3_parts_focus.c', '-o', OUT / 'v3_parts_focus.o')
+    # V3-cell-mark (a character cell's plate and raised look for players 5..8); appended for stable text entries.
+    run(CLANG, *common, '-mgeneral-regs-only', '-fno-jump-tables', '-c', ROOT / 'v3_cell_mark.c', '-o', OUT / 'v3_cell_mark.o')
+    # V3-opening (the opening camera of players 5..8, the fade over views 7 and 8); FP code; appended for stable text entries.
+    run(CLANG, *common, '-fno-vectorize', '-fno-slp-vectorize', '-c', ROOT / 'v3_opening.c', '-o', OUT / 'v3_opening.o')
     elf = OUT / 'guest.elf'
     # --wrap: the calls of mk8_autoready_bound (the C6 ready hook, hooks.S) resolve to __wrap_mk8_autoready_bound = S2's
     # mk8_s2_ready_bound, which calls the original as __real_mk8_autoready_bound. No earlier source, stub or record changes.
@@ -1296,7 +1372,7 @@ def main():
     run(LD, '-m', 'aarch64elf', '-static', '--no-undefined', '--wrap=mk8_autoready_bound', '--wrap=mk8_c12_frame',
         '--wrap=mk8_cs2_pick', '--wrap=mk8_cs2_count', '--wrap=mk8_s2_guard', '--wrap=mk8_c7s1_tick',
         '--wrap=mk8_c7s1_poll_high', '--wrap=mk8_s2_desc', '--wrap=mk8_c12_geometry', '--wrap=mk8_v3_stand_place', '--wrap=mk8_v3f_camera', '--wrap=mk8_c12_owner_count',
-        '--wrap=mk8_v3h_gate', '--wrap=mk8_v3e_layers', '--wrap=mk8_valid_pre',
+        '--wrap=mk8_v3h_gate', '--wrap=mk8_v3e_layers', '--wrap=mk8_valid_pre', '--wrap=mk8_v3e_frame', '--wrap=mk8_v3_is_spare_director',
         *(f'--wrap={helper}' for helper in V3B_WRAPPED),
         '-T', ROOT / 'module.ld',
         OUT / 'start.o', OUT / 'guest.o', OUT / 'hooks.o',
@@ -1332,6 +1408,8 @@ def main():
         OUT / 'v3_pause_owner_hooks.o', OUT / 'v3_pause_owner.o',
         OUT / 'v3_gp_end_hooks.o', OUT / 'v3_gp_end.o',
         OUT / 'v3_dialog_layer_hooks.o', OUT / 'v3_dialog_layer.o',
+        OUT / 'v3_turntables_hooks.o', OUT / 'v3_turntables.o',
+        OUT / 'v3_parts_icons.o', OUT / 'v3_parts_focus.o', OUT / 'v3_cell_mark.o', OUT / 'v3_opening.o',
         '-o', elf)
     assert not subprocess.check_output([str(NM), '-u', str(elf)], text=True).strip()
     relocations = subprocess.check_output([str(READOBJ), '--relocations', str(elf)], text=True)
@@ -2185,6 +2263,33 @@ def main():
     assert all(sym[name] > max(sym[n] for n in V3GE_ENTRIES) for name in V3DL_ENTRIES)
     assert sym['mk8_v3dl'] >= sym['__bss_start'] and sym['mk8_v3dl_off'] >= sym['__bss_start']
     assert min(sym['mk8_v3dl'], sym['mk8_v3dl_off']) > max(sym['mk8_v3ge'], sym['mk8_v3ge_off'])
+    # V3-turntables: the three replaced words reach the functions the helpers call first; each row stub resumes at site + 4 and
+    # falls back to its D1 stub; text and BSS follow V3-dialog-layer's.
+    for site, _symbol, kind, target in V3TT_SITES:
+        assert (decode_call if kind == 'bl' else decode_branch)(W(site), site) == target, hex(site)
+    for site, symbol in V3TT_ROWS:
+        at = sym[f'{symbol}_resume']
+        assert decode_branch(struct.unpack_from('<I', image, at)[0], at) == to_module(V3TT_RESUMES[site]), symbol
+        fall_back = sym[symbol] + 12
+        assert decode_branch(struct.unpack_from('<I', image, fall_back)[0], fall_back) == sym[f'mk8_hook_row_skip_{site:x}'], symbol
+    assert min(sym[name] for name in V3TT_ENTRIES) > max(sym[n] for n in V3DL_ENTRIES)
+    assert min(sym['mk8_v3tt'], sym['mk8_v3tt_off']) > max(sym['mk8_v3dl'], sym['mk8_v3dl_off'])
+    # V3-parts-icons: the five replaced words are calls of the functions the helpers fall back to; text and BSS follow V3-turntables'.
+    for site, _symbol, target in V3PI_SITES:
+        assert decode_call(W(site), site) == target, hex(site)
+    assert min(sym[name] for name in V3PI_ENTRIES) > max(sym[n] for n in V3TT_ENTRIES)
+    assert min(sym['mk8_v3pi'], sym['mk8_v3pi_off']) > max(sym['mk8_v3tt'], sym['mk8_v3tt_off'])
+    assert min(sym[name] for name in V3PF_ENTRIES) > max(sym[n] for n in V3PI_ENTRIES)
+    assert min(sym['mk8_v3pf'], sym['mk8_v3pf_off']) > max(sym['mk8_v3pi'], sym['mk8_v3pi_off'])
+    for site, _symbol, target in V3CM_SITES:
+        assert decode_call(W(site), site) == target, hex(site)
+    assert decode_call(W(S2_REFUSED_SITE[0]), S2_REFUSED_SITE[0]) == S2_REFUSED_SITE[2]
+    for site, check in NOTICE_PAD_SITES.items():
+        assert decode_call(W(site), site) == 0x8CF66C and decode_call(W(check), check) == 0x8CE75C, hex(site)
+    assert min(sym[name] for name in V3CM_ENTRIES) > max(sym[n] for n in V3PF_ENTRIES)
+    assert min(sym['mk8_v3cm'], sym['mk8_v3cm_off']) > max(sym['mk8_v3pf'], sym['mk8_v3pf_off'])
+    assert min(sym[name] for name in V3OP_ENTRIES) > max(sym[n] for n in V3CM_ENTRIES)
+    assert min(sym['mk8_v3op'], sym['mk8_v3op_off']) > max(sym['mk8_v3cm'], sym['mk8_v3cm_off'])
     # V3-models: the holder stub saves the caller-saved registers, passes w20 and stores the result as the holder's view byte.
     holder_words = struct.unpack_from('<22I', image, sym['mk8_hook_v3m_holder'])
     assert holder_words[9] == 0x2A1403E0 and holder_words[11] == 0x39026A60 and holder_words[21] == 0xD65F03C0
@@ -2457,7 +2562,7 @@ def main():
             'mk8_c12_owner_count', 'mk8_c12_v2c_frame',
             *(symbol for _site, symbol, *_ in S2_SITES), 'mk8_s2_desc', 'mk8_s2_desc_ev', 'mk8_s2_isel', 'mk8_s2_push',
             'mk8_s2_guard', 'mk8_s2_curtick', 'mk8_s2_post_poll', 'mk8_hi_status_step', 'mk8_s2_ready_bound',
-            'mk8_s2d_gate', 'mk8_s2d_lock', 'mk8_c7s1_lock',
+            'mk8_s2d_gate', 'mk8_s2d_lock', 'mk8_c7s1_lock', S2_REFUSED_SITE[1],
             *(symbol for _site, symbol, *_ in V21_SITES), 'mk8_v21_zcount', 'mk8_v21_frame',
             *(symbol for _site, symbol, *_ in CS2_SITES), *CS2_HELPERS.values(), 'mk8_cs2_name_call',
             *(symbol for _site, symbol, *_ in V22_SITES), 'mk8_v22_race', 'mk8_v22_frame',
@@ -2484,7 +2589,7 @@ def main():
             'mk8_hook_v3po_owner', 'mk8_hook_v3po_poll', 'mk8_hook_v3po_poll_native_b', 'mk8_hook_v3po_desc_hk',
             'mk8_hook_v3po_desc_btn', '__wrap_mk8_v3h_gate', 'mk8_v3po_desc', 'mk8_v3po_poll',
             'mk8_hook_v3po_dlgb', 'mk8_hook_v3po_dlgb_native_b', 'mk8_v3po_dlgb',
-            *V3GE_ENTRIES, *V3DL_ENTRIES,
+            *V3GE_ENTRIES, *V3DL_ENTRIES, *V3TT_ENTRIES, *V3PI_ENTRIES, *V3PF_ENTRIES, *V3CM_ENTRIES,
             'mk8_hook_v3w_register', 'mk8_hook_v3w_cell', 'mk8_hook_v3w_player', 'mk8_hook_v3w_scale', 'mk8_hook_v3w_pause', 'mk8_v3w_register', 'mk8_v3w_player', 'mk8_v3w_scale', 'mk8_v3w_close', 'mk8_v3w_pause',
             'mk8_hook_v3w_records', 'mk8_hook_v3w_select', 'mk8_v3w_records', 'mk8_hook_v3w_padcolour', 'mk8_hook_v3w_hudcolour', 'mk8_hook_v3w_start', 'mk8_hook_v3w_update', 'mk8_v3w_start', 'mk8_v3w_update',
             'mk8_v3q_tab98', 'mk8_v3q_taba0', 'mk8_v3q_taba8', '__wrap_mk8_valid_pre',
@@ -2495,7 +2600,7 @@ def main():
             'mk8_v3z_ctor_p6', 'mk8_v3z_create_p6', 'mk8_v3z_lookup_p6', 'mk8_v3z_preload_p6', 'mk8_hook_v3z_entry_p6', 'mk8_hook_v3z_refcount_p6', 'mk8_hook_v3z_mark_p6',
             'mk8_v3_parts_color_init',
             'mk8_hook_v3_entry_row_4c17bc',
-            'mk8_hook_v3_entry_row_4c1998',
+            'mk8_hook_v3_entry_row_4c1998', 'mk8_hook_v3_row_4c2a68',
             'mk8_hook_v3_page27', 'mk8_hook_v3_ps_4c13f4', 'mk8_hook_v3_ps_4c27e4', 'mk8_hook_v3_ps_4c28bc', 'mk8_hook_v3_ps_4c2948', 'mk8_hook_v3_ps_4c2a0c', 'mk8_hook_v3_ps_4c2dbc', 'mk8_hook_v3_ps_4c2ea4', 'mk8_hook_v3_ps_4c3c20', 'mk8_hook_v3_ps_4c3d7c', 'mk8_hook_v3_ps_4c3e88', 'mk8_hook_v3_row_4c3c60', 'mk8_hook_v3_row_4c3cdc')},
         'state_offsets': {name: sym[name] for name in (
             'module_state', 'mk8_global_owner', 'mk8_extra_prefs',
@@ -2525,7 +2630,8 @@ def main():
             'mk8_v3k_colour', 'mk8_v3h', 'mk8_v3h_off', 'mk8_v3a', 'mk8_v3a_off', 'mk8_v3m', 'mk8_v3m_off', 'mk8_v3f',
             'mk8_v3f_cam_off', 'mk8_v3t', 'mk8_v3t_off', 'mk8_v3t_views_off', 'mk8_v3g', 'mk8_v3g_off', 'mk8_v3g_race_cam_off',
             'mk8_v3e', 'mk8_v3e_off', 'mk8_v3u', 'mk8_v3u_off', 'mk8_v3w', 'mk8_v3w_off', 'mk8_v3q', 'mk8_v3z', 'mk8_v3z_off', 'mk8_v3x_side', 'mk8_v3c_side', 'mk8_v3pg',
-            'mk8_v3po', 'mk8_v3po_off', 'mk8_v3ge', 'mk8_v3ge_off', 'mk8_v3dl', 'mk8_v3dl_off')},
+            'mk8_v3po', 'mk8_v3po_off', 'mk8_v3ge', 'mk8_v3ge_off', 'mk8_v3dl', 'mk8_v3dl_off',
+            'mk8_v3tt', 'mk8_v3tt_off', 'mk8_v3pi', 'mk8_v3pi_off', 'mk8_v3pf', 'mk8_v3pf_off', 'mk8_v3cm', 'mk8_v3cm_off', 'mk8_v3op', 'mk8_v3op_off')},
         # Live-identity contract for the row-hook entry: the host asserts the
         # patched main hook branch derives this exact module base and that the
         # emitted entry words and resume branch match, so an unlisted module
@@ -3355,6 +3461,9 @@ def main():
         'helpers': ['mk8_s2_desc', 'mk8_s2_desc_ev', 'mk8_s2_isel', 'mk8_s2_push', 'mk8_s2_guard', 'mk8_s2_curtick',
                     'mk8_s2_post_poll', 'mk8_hi_status_step', 'mk8_s2_ready_bound', 'mk8_s2d_gate', 'mk8_s2d_lock',
                     'mk8_c7s1_lock'],
+        'refused': {'site': f'0x{S2_REFUSED_SITE[0]:x}', 'symbol': S2_REFUSED_SITE[1], 'native': f'0x{S2_REFUSED_SITE[2]:x}',
+                    'serves': 'S2 on, 4 <= p < R, 5 <= R <= 8, the M4 scene: the module row and its cell are unlocked instead of row 0',
+                    'notice_pad_checks': {f'0x{site:x}': 'mk8_extended_get_handle' for site in NOTICE_PAD_SITES}},
         'decide': {
             'gate': {'site': '0x8c4660', 'function': 'Hotkey::UpdateAll 0x8c454c (vt[0x20] of the Hotkey at cell + 0xd8)',
                      'native': '0x8be5e4(pane, 4): [pane + 0x78], bit 31 and bit p of [pane + 0x58], then 0x8cab48([pane + 0x20], p); '
@@ -3913,6 +4022,57 @@ def main():
         'replay': 'loader 0x87A4E8: the last local seats count as free while humans + recorded racers > 16 seats; the native '
                   'restore 0x87A7D0 puts them back',
         'native_calls': {'current_sequence': '0x7f7ac0', 'sound_object': '0x142574', 'voice_play': '0xb135c'},
+    }
+    manifest['v3tt'] = {
+        'version': 2,
+        'counters': {'symbol': 'mk8_v3tt', 'offset': sym['mk8_v3tt'], 'size': V3TT_SIZE, 'magic': 0x4D4B385633545431,
+                     'fields': {name: {'offset': off, 'type': kind, 'count': count}
+                                for name, kind, count, off in V3TT_SPECS}},
+        'switches': {'mk8_v3tt_off': '1 = no extra turntable rows at the next menu build; live: discs 5..8 hidden, pushes skipped'},
+        'sites': [{'main_offset': f'0x{site:x}', 'call': kind, 'symbol': symbol, 'native': f'0x{target:x}'}
+                  for site, symbol, kind, target in V3TT_SITES],
+        'repointed': {f'0x{site:x}': symbol for site, symbol in V3TT_ROWS},
+        'refuse': {'none': 0, 'switched_off': 1, 'owner_unexpected': 2, 'roots_missing': 3, 'resident_heap_short': 4,
+                   'current_heap_short': 5, 'model_scene_short': 6, 'row_allocation': 7, 'later_row_short': 8},
+        'native_calls': {'menu_root': '0x398628', 'heap_current': '0x61a5f0', 'alloc': '0x60afec', 'rlm': '0x7f7a64',
+                         'view_get': '0x6a01ac', 'view_set': '0x430b58'},
+    }
+    manifest['v3pi'] = {
+        'version': 3,
+        'counters': {'symbol': 'mk8_v3pi', 'offset': sym['mk8_v3pi'], 'size': V3PI_SIZE, 'magic': 0x4D4B385633504931,
+                     'fields': {name: {'offset': off, 'type': kind, 'count': count}
+                                for name, kind, count, off in V3PI_SPECS}},
+        'switches': {'mk8_v3pi_off': '1 = the native four-player icon load the next time character select is left'},
+        'sites': [{'main_offset': f'0x{site:x}', 'call': 'bl', 'symbol': symbol, 'native': f'0x{target:x}'}
+                  for site, symbol, target in V3PI_SITES],
+        'refuse': {'none': 0, 'parent_unexpected': 1, 'parent_short': 2, 'allocation': 3},
+        'native_calls': {'icon_index': '0x40f614', 'exp_heap': '0x6157b4', 'unit_heap': '0x61aacc'},
+    }
+    manifest['v3pf'] = {
+        'version': 1,
+        'counters': {'symbol': 'mk8_v3pf', 'offset': sym['mk8_v3pf'], 'size': V3PF_SIZE, 'magic': 0x4D4B385633504631,
+                     'fields': {name: {'offset': off, 'type': kind, 'count': count}
+                                for name, kind, count, off in V3PF_SPECS}},
+        'switches': {'mk8_v3pf_off': '1 = players 5..8 move between kart parts without the cell events (live)'},
+        'called_by': 'parts_poll (v3_parts_row.c)',
+        'native_calls': {'event_defaults': '0x8c4484', 'input_state': '0x8cf5b0', 'scene_handler': '0x4c3b70'},
+    }
+    manifest['v3cm'] = {
+        'version': 1,
+        'counters': {'symbol': 'mk8_v3cm', 'offset': sym['mk8_v3cm'], 'size': V3CM_SIZE, 'magic': 0x4D4B385633434D31,
+                     'fields': {name: {'offset': off, 'type': kind, 'count': count}
+                                for name, kind, count, off in V3CM_SPECS}},
+        'switches': {'mk8_v3cm_off': "1 = a character cell's plate and raised look count players 1..4 only (live)"},
+        'sites': [{'main_offset': f'0x{site:x}', 'call': 'bl', 'symbol': symbol, 'native': f'0x{target:x}'}
+                  for site, symbol, target in V3CM_SITES],
+    }
+    manifest['v3op'] = {
+        'version': 1,
+        'counters': {'symbol': 'mk8_v3op', 'offset': sym['mk8_v3op'], 'size': V3OP_SIZE, 'magic': 0x4D4B3856334F5031,
+                     'fields': {name: {'offset': off, 'type': kind, 'count': count}
+                                for name, kind, count, off in V3OP_SPECS}},
+        'switches': {'mk8_v3op_off': '1 = players 5..8 start behind their karts and the fade misses views 7 and 8 (live)'},
+        'wraps': {'mk8_v3e_frame': '__wrap_mk8_v3e_frame', 'mk8_v3_is_spare_director': '__wrap_mk8_v3_is_spare_director'},
     }
     manifest['v3dl'] = {
         'version': 1,

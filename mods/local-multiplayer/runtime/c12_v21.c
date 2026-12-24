@@ -255,7 +255,7 @@ static int race_sequence(uintptr_t r) {
 
 /* 1. Called by mk8_hook_v21_count in place of the native instruction at 0xCEE50 (x19 = M, kept by the M init from 0xCEDD4). Returns
  * the capacity of M's view-director array, i.e. how many Z the init makes: 6 with mk8_v21_on and five or six kind-0 humans,
- * eight for seven humans, else the native 4. One reason per call in zcount_skips (switch, humans unreadable, humans outside 5..6). Reads only; a
+ * eight for seven or eight, else the native 4. One reason per call in zcount_skips (switch, humans unreadable, humans outside 5..8). Reads only; a
  * new M (even at the address of the last race's) clears the once-per-M key of the race cam. */
 EXPORT uint32_t mk8_v21_zcount(void *m_pointer) {
     mk8_v21_block *b = block();
@@ -273,10 +273,10 @@ EXPORT uint32_t mk8_v21_zcount(void *m_pointer) {
         b->zcount_skips[MK8_V21_ZS_SEQUENCE]++;
     } else if (humans == NONE) {
         b->zcount_skips[MK8_V21_ZS_UNREADABLE]++;
-    } else if (humans - 5u > 3u) {   /* 5..8; only the seven-player spectator needs eight directors */
+    } else if (humans - 5u > 3u) {   /* 5..8; seven's spectator is Z_7, eight's opening cameras Z_6 and Z_7 */
         b->zcount_skips[MK8_V21_ZS_RANGE]++;
     } else {
-        result = humans == 7 ? 8 : 6;
+        result = humans >= 7 ? 8 : 6;
         b->zcount_applied++;
     }
     b->zcount_last = result;

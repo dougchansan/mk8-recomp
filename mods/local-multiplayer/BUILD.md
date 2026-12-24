@@ -21,7 +21,7 @@ python verify.py PATH_TO_YOUR_EXEFS/main
 2. `generate_patch.py` checks your `main` again (build ID, segment hashes and a SHA-256 fingerprint of the 465 locations the patch replaces), then writes `exefs/eight-player.pchtxt` and copies the module to `exefs/subsdk1`. It refuses any other game version.
 3. `verify.py` checks the build ID, the segment hashes and every patched location again.
 
-The tested build of these sources gives `subsdk1` SHA-256 `89d12fad42d10ecfc1a0886af7ceb9919ca5893136479dda8f3a77e8884aa88e` and `eight-player.pchtxt` SHA-256 `35af1a40cb78637fc8cb336881ea27512636a574d287cad14472973ef08f9e73`. Install the two files as described in `INSTALL.md`.
+The tested build of these sources gives `subsdk1` SHA-256 `00e0a15c9928167f469b2a4b2252c3b0c099acea365e42a75a484f4beb08baec` and `eight-player.pchtxt` SHA-256 `74b701996670a158b6b0ff1a31bd09bf5d65191609735c4529bea1cc73cd0dfe`. Install the two files as described in `INSTALL.md`.
 
 ## Layout
 

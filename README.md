@@ -47,7 +47,7 @@ Build: see [`BUILD.md`](mods/local-multiplayer/BUILD.md) (LLVM, Python 3.12 and 
 - The award ceremony keeps the game's single podium camera.
 - Linux was tested on one machine (RTX 3090) at 4–8 players; at 8 players races ran at about 27–42 FPS. macOS hosts are not tested.
 
-**1.1.2 changes:** players 5–8 now get what players 1–4 have at character and kart select: discs under the karts, part icons, part names, a glider that follows the choice, and a mark on the chosen character. Their button presses no longer clash with those of players 1–4. All views open a race together, and a smaller race after a bigger one gets the right screen layout. Without the Booster Course Pass, players 5–8 no longer get stuck after picking one of its racers.
+**1.1.2 changes:** players 5–8 now get what players 1–4 have at character and kart select: discs under the karts, part icons, part names, a glider that follows the choice, and a mark on the chosen character. Their button presses no longer clash with those of players 1–4. All views open a race together, the road no longer disappears in some of them with 5–8 players, and a smaller race after a bigger one gets the right screen layout. Without the Booster Course Pass, players 5–8 no longer get stuck after picking one of its racers.
 
 **1.1.1 changes:** fixes two 1.1.0 bugs. The replay after a cup could crash the game with 5–8 players, and a second 8-player cup in the same session got stuck at character select.
 

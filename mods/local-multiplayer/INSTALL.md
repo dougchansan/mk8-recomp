@@ -48,14 +48,14 @@ Character and kart select, players 5–8:
 - Their button presses no longer get lost or blocked when a player 1–4 presses or picks at the same moment, and B takes a pick back.
 - Their cursors use the Switch 2 colours, purple for player 7 and orange-red for player 8.
 - On a second visit after a race with fewer players, their stands show their own racers again.
-
 - Without the Booster Course Pass, players 5–8 can choose again after they pick one of its racers. Before, the notice came back again and again, or left that player stuck.
 
 Race:
 - All views fade in together and swing round the karts when a race opens. Before, players 5–8 saw the driving camera at once.
+- The road no longer disappears in some views with 5–8 players. It was easiest to see in the race camera of a 5- or 7-player race.
 - A race with 2–4 players after one with 5–8 uses its own screen layout again.
 
-Tested on Linux: one cup each with 4, 6, 7 and 8 players, from character select to the menu after the award ceremony, with no crash. A 5-player cup also ended cleanly, on the build before the Booster Course Pass fix.
+Tested on Linux: one cup each with 5, 7 and 8 players, from character select to the menu after the award ceremony, with no crash and the road visible on all four tracks. Cups with 4 and 6 players also ended cleanly, on the build before the road fix.
 
 Not tested on 1.1.2: whole cups on Windows, the Booster Course Pass fix with the pass owned, macOS, and a real Switch.
 

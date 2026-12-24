@@ -192,6 +192,24 @@ EXPORT uintptr_t mk8_v3_spectator_camera(uintptr_t r, uint32_t index, uint32_t a
     return cam;
 }
 
+/* 1 when the game's own race views (layers 2..5, players 1 to 4) are bound to this owner. The other layers must be bound after
+ * them. A layer takes the owner's first free record, and that number is its view number everywhere else: the course clip
+ * manager hides track sections in views 0..3 by the lap position of players 1 to 4 and leaves the higher views whole.
+ * Bound first, the added layers took records 0..2 (MEASURED, native build, seven players: the race cam had record 2 and
+ * player 1 record 3), so they lost the road wherever player 1, 2 or 3 could not see it, and player 1 had player 4's. */
+EXPORT uint32_t mk8_v3_native_views_bound(uintptr_t layers, uintptr_t owner) {
+    if (!ok(layers) || !ok(owner)) {
+        return 0;
+    }
+    for (uint32_t i = 2; i <= 5; ++i) {
+        const uintptr_t d = ptr_at(layers, 8 * i);
+        if (!ok(d) || ptr_at(d, 0x1020) != owner) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static void view6(mk8_v3g_block *b, uintptr_t rlm, uintptr_t g) {
     uintptr_t main = main_base(), r, lt, arr, d0, d11, d5, blk, cam, owner;
     uint32_t k, type, n;
@@ -225,7 +243,7 @@ static void view6(mk8_v3g_block *b, uintptr_t rlm, uintptr_t g) {
         return;
     }
     owner = ok(g) ? ptr_at(g, 0x298) : 0;
-    if (!ptr_at(d0, 0x1020) && ok(owner)) {
+    if (!ptr_at(d0, 0x1020) && mk8_v3_native_views_bound(arr, owner)) {
         NATIVE(void (*)(uintptr_t, uintptr_t), 0x3ccca4)(rlm, owner);      /* bind the 3D Back list to the render owner */
         b->binds++;
         b->slot = (int8_t)u8_at(d0, 0x1088);

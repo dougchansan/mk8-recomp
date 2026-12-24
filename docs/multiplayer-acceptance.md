@@ -74,8 +74,9 @@ The 465-record build is `subsdk1` `89d12fad…`, `eight-player.pchtxt` `35af1a40
 - Players 5–8 and the Booster Course Pass racers: three 8-player runs on the 462-record build stuck at character select, on a system without the pass. The game unlocked player 1's row instead of the row of the player who was refused, and its notice looked for a controller that players 5–8 did not have there. Three more records fix both. The game's own ownership check is unchanged.
 - Linux (Ubuntu 24.04, RTX 3090), 465 records, without the pass: one full 8-player Mushroom Cup in a fresh boot, with the notice shown and closed on the way. Four races, the replay and the award ceremony, then back at the menu, with no guest exceptions. The automatic screen check found all eight views at the start of three races and was unsure about the fourth.
 - Linux, 465 records: one full 4-player cup as a control, also with no guest exceptions.
+- Linux, 465 records, 6 and 7 players: one full Mushroom Cup each in a fresh boot, back at the menu after the award ceremony, with no guest exceptions. The automatic screen check found all six views at the start of all four 6-player races. It did not pass the 7-player races, because it counted the spare race camera as an eighth player; it read a rank and a lap for all seven players in each of them.
 - Linux, 462 records: one full 5-player Mushroom Cup ended cleanly, with no guest exceptions.
-- Not tested: whole cups with 6 or 7 players on 1.1.2, the race opening in suyu with 6 or 7 players, the refused pick with 6 or 7 players, the same screens with the pass owned, macOS hosts, real hardware.
+- Not tested: whole cups on Windows on 1.1.2, the race opening in suyu with 6 or 7 players, the refused pick with 6 or 7 players, the same screens with the pass owned, macOS hosts, real hardware.
 
 ## Rooms/LAN and internet
 

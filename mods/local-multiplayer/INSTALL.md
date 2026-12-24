@@ -55,9 +55,9 @@ Race:
 - All views fade in together and swing round the karts when a race opens. Before, players 5–8 saw the driving camera at once.
 - A race with 2–4 players after one with 5–8 uses its own screen layout again.
 
-Tested on Linux: one 8-player cup and one 4-player cup, from character select to the menu after the award ceremony, with no crash. A 5-player cup also ended cleanly, on the build before the Booster Course Pass fix.
+Tested on Linux: one cup each with 4, 6, 7 and 8 players, from character select to the menu after the award ceremony, with no crash. A 5-player cup also ended cleanly, on the build before the Booster Course Pass fix.
 
-Not tested on 1.1.2: whole cups with 6 or 7 players, the Booster Course Pass fix with the pass owned, macOS, and a real Switch.
+Not tested on 1.1.2: whole cups on Windows, the Booster Course Pass fix with the pass owned, macOS, and a real Switch.
 
 ## Changes in 1.1.1
 

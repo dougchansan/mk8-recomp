@@ -147,6 +147,34 @@ their index. Offsets below are in the manifest's `entry_offsets`.
   tail-branch, so `RET` is right either way). Site `0x42750C` is inside wrapper
   `0x427500` after its frame is built, so its skip path replays the wrapper
   epilogue.
+  Since V3-turntables (`v3_turntables.c`, `v3_turntables.S`) the six records branch to
+  `mk8_hook_v3tt_row_<site>`, which sends rows 4..7 to four extra turntable rows while
+  its gate is open (5..8 players in the menu) and otherwise tail-branches to these stubs.
+- Part icons `mk8_v3pi_begin`, `mk8_v3pi_desc`, `mk8_v3pi_request` and `mk8_v3pi_commit`
+  (`v3_parts_icons.c`), `BL` records replacing four native calls of the function that loads the
+  per-character body and glider icons when character select is left (`0x4BB2F0`, `0x4BB320`,
+  `0x4BB34C`, `0x4BB360`). At 5..8 players they request every player's icons without repeats
+  and, past 62 icons, use a larger heap, kept for reuse; at 1..4 players or with
+  `mk8_v3pi_off` they make the native calls. `mk8_v3pi_cache_init` (`0x40C3D8`) forgets that
+  heap when the cache is built again.
+- Part cell events `mk8_v3pf_moved` (`v3_parts_focus.c`), called by `parts_poll` and not by a
+  record: a move of players 5..8 between body, tire and glider sends the leave and enter events
+  the native move sends, which name the strip and open or close the glider.
+- Character cell looks `mk8_v3cm_decided` and `mk8_v3cm_hovered` (`v3_cell_mark.c`), `BL` records
+  at `0x43B77C`, `0x43B654` and `0x43B6D0`: a cell keeps its white "chosen" plate, or its raised
+  look, while one of players 5..8 has it locked or points at it. The native answer comes first,
+  and with four or fewer players it is the only one.
+- Refused pick `mk8_s2_refused` (`s2_pick.c`), `BL` record at `0x4B93C4`: when the Booster Course Pass
+  notice about a locked racer closes, the row of the player among 5..8 who asked is unlocked, so that
+  player chooses again. The game's ownership answer is untouched; players 1..4 get the native call.
+  The notice's own controller checks (`0x492194`, `0x492550`, one per player) use
+  `mk8_extended_get_handle`; the native getter has no entry for players 5..8, so the check failed
+  and the controller applet kept covering the notice.
+- Race opening `v3_opening.c`, no record: the link wraps `mk8_v3e_frame` and
+  `mk8_v3_is_spare_director`. With five to eight players, views 5..8 show the opening camera of
+  their own view director, started when view 1's starts, instead of the chase camera; those
+  directors keep out of player 1's camera slot. With seven or eight, the fader page draws on
+  layer 18, above views 7 and 8. `mk8_v21_zcount` makes eight directors for eight players too.
 - Layout kind `mk8_hook_layout_kind`, a `BL` replacing the native instruction at
   `+0x13E40C` in `0x13E3AC`. The next word sign-extends w8 as the index into the
   static kind table `{0,1,2,2}` at `0x132032C`, re-read by the four setter

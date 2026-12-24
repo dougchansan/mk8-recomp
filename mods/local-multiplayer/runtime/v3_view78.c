@@ -77,6 +77,7 @@ EXPORT volatile uint32_t mk8_v3e_off;
 /* hidden: with -fno-plt a default-visibility external reference would go through a GOT slot, which nothing relocates here */
 extern volatile uint32_t mk8_c12_v2_on __attribute__((visibility("hidden")));
 extern volatile uint32_t mk8_v3g_race_cam_off __attribute__((visibility("hidden")));
+extern uint32_t mk8_v3_native_views_bound(uintptr_t, uintptr_t) __attribute__((visibility("hidden")));
 extern uintptr_t mk8_v3_spectator_camera(uintptr_t, uint32_t, uint32_t, uintptr_t, float *) __attribute__((visibility("hidden")));
 
 static inline int ok(uintptr_t address) {
@@ -273,15 +274,16 @@ static uintptr_t camera_block(uintptr_t r, uint32_t i) {
 }
 
 /* One layer: P(7 + k) in cell 7 + k. */
-static void view(mk8_v3e_block *b, uintptr_t main, uintptr_t rlm, uintptr_t r, uintptr_t owner, uintptr_t d5, uint32_t k, uint32_t spectator) {
+static void view(mk8_v3e_block *b, uintptr_t main, uintptr_t rlm, uintptr_t r, uintptr_t owner, uintptr_t layers, uint32_t k, uint32_t spectator) {
     uintptr_t d = own_layer(main, k), blk, cam, reg;
+    const uintptr_t d5 = ptr_at(layers, 8 * 5);
     uint32_t i, type;
     float fov;
     if (!d) {
         skip_one(b, main, FS_LAYER, k);
         return;
     }
-    if (!ptr_at(d, 0x1020) && ok(owner)) {
+    if (!ptr_at(d, 0x1020) && mk8_v3_native_views_bound(layers, owner)) {   /* after players 1 to 4: see v3_view6.c */
         NATIVE(void (*)(uintptr_t, uintptr_t), 0x69db80)(d, owner);   /* the first free record of the race render owner */
         b->binds++;
         b->slot[k] = (int8_t)u8_at(d, 0x1088);
@@ -368,9 +370,9 @@ EXPORT void mk8_v3e_frame(uintptr_t rlm, uintptr_t g) {
         return;
     }
     b->last_skip = 0;
-    view(b, main, rlm, r, ok(g) ? ptr_at(g, 0x298) : 0, d5, 0, 0);
+    view(b, main, rlm, r, ok(g) ? ptr_at(g, 0x298) : 0, p, 0, 0);
     if (n == 8 || !mk8_v3g_race_cam_off) {
-        view(b, main, rlm, r, ok(g) ? ptr_at(g, 0x298) : 0, d5, 1, n == 7);
+        view(b, main, rlm, r, ok(g) ? ptr_at(g, 0x298) : 0, p, 1, n == 7);
     } else {
         hide(b, main, 1);
     }

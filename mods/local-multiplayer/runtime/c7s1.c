@@ -66,7 +66,7 @@ typedef struct {
     uint64_t poll_last_mgr;       /* 0x028 */
     uint64_t poll_calls[4];       /* 0x030 sidecar polls, player 4..7 */
     uint64_t gate_focus[4];       /* 0x050 focus owner is not this scene */
-    uint64_t gate_scene[4];       /* 0x070 0x8CAB48(scene, p & 3) said no */
+    uint64_t gate_scene[4];       /* 0x070 0x8CAB48(scene, p) said no */
     uint64_t gate_state[4];       /* 0x090 row state 5..7 */
     uint64_t no_desc[4];          /* 0x0B0 no input descriptor */
     uint64_t no_input[4];         /* 0x0D0 no bit of the state's mask in the descriptor bits */
@@ -419,7 +419,7 @@ static uint32_t hi_select(mk8_cs1_block *b, hi_mgr *h, uintptr_t mgr, uint32_t k
         return 0;
     }
     mask = u32_at(scene, 0x1a8);
-    if (!(mask >> 31) || !(mask & (1u << pa))) {
+    if (!(mask >> 31) || !(mask & (1u << p))) {   /* the player's own bit: the scene sets bits 0..R-1 */
         return 0;
     }
     old = row->state;
@@ -518,7 +518,10 @@ static void poll_one(mk8_cs1_block *b, hi_mgr *h, uintptr_t mgr, uintptr_t scene
             hi_activate(b, h, mgr, k, p);
         }
     }
-    if (!(NATIVE(uint32_t (*)(uintptr_t, uint32_t), 0x8cab48)(scene, p & 3) & 1)) {
+    /* The player's own bit, not that of player p & 3. The gate also reads the scene's "may choose" bit, which a pick clears,
+     * and the input-consumed bit, which a move sets: with the shared bit player 6 could not move once player 2 had picked, and
+     * lost a press made in the same frame as player 2's. */
+    if (!(NATIVE(uint32_t (*)(uintptr_t, uint32_t), 0x8cab48)(scene, p) & 1)) {
         b->gate_scene[k]++;
         return;
     }
@@ -1088,7 +1091,9 @@ EXPORT void mk8_c7s1_tick(void *manager) {
         if (visible) {
             b->cur_vis_mask |= 1u << k;
             h->snap_age[k] = 0;
-            mk8_c7s1_phase_sync((void *)owner, (void *)cursor);
+            if (u8_at(cursor, 0xc0)) {     /* idle loop running; 0 after a pick, when a sync would wipe the "chosen" look (0x49A8B0) */
+                mk8_c7s1_phase_sync((void *)owner, (void *)cursor);
+            }
         } else {
             b->cur_vis_mask &= ~(1u << k);
             if (++h->snap_age[k] >= SNAP_RETRY) {

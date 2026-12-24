@@ -136,6 +136,8 @@ mk8_hook_v3_page27:
 /* site                         dst  p   mgr obj  displaced add (dst = mgr + idx << 5) */
 ROW_BASE mk8_hook_v3_row_4c3c60, x10, x8, x9, x19, MK8_ORIG_4C3C60
 ROW_BASE mk8_hook_v3_row_4c3cdc, x9,  x1, x8, x19, MK8_ORIG_4C3CDC
+/* The cancel 0x4C29D4 opens the glider again only when the player's own row is on the glider cell. */
+ROW_BASE mk8_hook_v3_row_4c2a68, x9, x19, x8, x21, MK8_ORIG_4C2A68
 
 /* The entry's preview and name updates must use the same player's row. */
 ROW_BASE mk8_hook_v3_entry_row_4c17bc, x8, x20, x8, x19, MK8_ORIG_4C17BC

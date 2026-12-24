@@ -13,11 +13,10 @@
  *    through the drawable's own vptr at 0x6F1BAC).
  * 2. The cursor's look. v4.0.0's cursor page cm_Page_Cursor has the parts cm_L_BtnCursor_00..03 only (Switch 2's has
  *    00..07), so player 5's cursor is a fifth BtnCursor made by c7s1.c. Its animations bind (In/Out, Decide/Loop,
- *    SizeChange, ColorChange), but SizeChange stayed at frame 0, the menu's hexagonal bracket, and ColorChange at the
- *    Switch 2 frame 7, which v4.0.0's six-frame animation lacks, so it showed the layout's default red bracket. After each
- *    sidecar tick (--wrap=mk8_c7s1_tick) every sidecar cursor takes player 1's SizeChange frame (the same cells, so the same
- *    corner shape) and the v4.0.0 ColorChange frame with Switch 2's colour: P5 frame 5 (240, 20, 10, Switch 2's frame 7
- *    exactly), P6 frame 6 (10, 50, 220 for 0, 60, 255); P7's purple and P8's (245, 28, 0) have no v4.0.0 frame yet (6, 5).
+ *    SizeChange, ColorChange), but SizeChange stayed at frame 0, the menu's hexagonal bracket. After each sidecar tick
+ *    (--wrap=mk8_c7s1_tick) every sidecar cursor takes player 1's SizeChange frame (the same cells, so the same corner shape)
+ *    and its own ColorChange frame. The v4.0.0 animation has ten frames (read from the RomFS; an earlier note here said six):
+ *    7..10 are Switch 2's colours of players 5..8: (240, 20, 10), (0, 60, 255), (120, 0, 255) and (245, 28, 0).
  * 3. The cursor's lifetime. The native cursors end character select with Out (BtnCursor::Out 0x442B60, or the handler's
  *    0x442BF0: group 0 tag 1), which nothing played for the sidecar, so it stayed on screen through kart select, the cup
  *    and course select and the race. A BL at each Out's tail calls mk8_v3_cursor_out: when the cursor is one of the page's
@@ -69,10 +68,9 @@ extern void __real_mk8_c7s1_tick(void *manager) __attribute__((visibility("hidde
 /* c7s1.c: the row base of player p (base + 0x28 = state, + 0x30 = selected cell, + 0x34 = the cell's cursor size). */
 extern uintptr_t mk8_c7s1_row(void *manager, uint32_t p, uintptr_t native) __attribute__((visibility("hidden")));
 
-/* The v4.0.0 ColorChange frame with Switch 2's colour of player 5 + k (cm_L_BtnCursor_00 has six frames; see 2. above):
- * 5, 6, 6, 5. Computed rather than tabled so that no constant joins the module's earlier rodata. */
+/* The ColorChange frame with the colour of player 5 + k: 7, 8, 9, 10 (see 2. above). */
 static inline uint32_t sidecar_colour(uint32_t k) {
-    return k == 1 || k == 2 ? 6u : 5u;
+    return 7u + k;
 }
 
 static inline int ok(uintptr_t address) {

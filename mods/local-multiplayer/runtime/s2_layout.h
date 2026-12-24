@@ -14,6 +14,7 @@
 
 /* Offsets inside the C7-S1 block mk8_cs1 that S2 reads (build.py asserts them against CS1_SPECS). */
 #define MK8_S2_CS1_POLL_LAST_MGR 0x028
+#define MK8_S2_CS1_ACTIVATED 0x150
 #define MK8_S2_CS1_BITS_LAST 0x1B0
 #define MK8_S2_CS1_ROW_STATE 0x1D0
 #define MK8_S2_CS1_ROW_SEL 0x1E0

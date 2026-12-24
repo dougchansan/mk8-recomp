@@ -14,7 +14,7 @@
  *  3. __wrap_mk8_c7s1_poll_high (the C7-S1 poll tail, run after every manager's native poll) polls players 5..R-1 of a
  *     module parts manager as the native poll does for players 1..4: the scene gate 0x8CAB48(scene, p) with the real p,
  *     the pad's bits ([desc + 0x14]) masked by [mgr + 0xA8], the manager's strategy for the next cell and 0x8BFD90 for
- *     the player-bit check; the row keeps state 4.
+ *     the player-bit check; the row keeps state 4. mk8_v3pf_moved (v3_parts_focus.c) then sends the cells the native move's events.
  *  4. __wrap_mk8_s2_desc gives the parts scene's Hotkey (site 0, scene [hk + 0x10]) the sidecar descriptor of players
  *     5..8, so the event that reaches 0x4C3B70 for player 5 carries pad 5's buttons, not the system descriptor's. */
 #include <stdint.h>
@@ -63,6 +63,7 @@ static prow null_prow;
 
 extern uint64_t mk8_scm_parts_vt[] __attribute__((visibility("hidden")));
 extern void *mk8_extended_get_handle(uint32_t player_index) __attribute__((visibility("hidden")));
+extern void mk8_v3pf_moved(uintptr_t mgr, uint32_t p, uint32_t from, uint32_t to, uint32_t bits) __attribute__((visibility("hidden")));
 extern volatile uintptr_t mk8_global_owner;
 extern volatile uint32_t mk8_v3pg[16]; /* v3_pause_page.c: [0] Ounce pause page humans (0 = native page) */
 extern void __real_mk8_c7s1_poll_high(void *manager) __attribute__((visibility("hidden")));
@@ -214,6 +215,7 @@ static void parts_poll(mk8_v3r_block *b, pmgr *pm, uintptr_t mgr, uintptr_t scen
     b->moves++;
     b->last_sel[p - 4] = (uint32_t)next;
     b->last_p = p;
+    mk8_v3pf_moved(mgr, p, (uint32_t)row->prev, (uint32_t)next, bits);
 }
 
 EXPORT void __wrap_mk8_c7s1_poll_high(void *manager) {

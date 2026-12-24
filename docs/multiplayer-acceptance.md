@@ -67,7 +67,8 @@ Tested in suyu with the 450-record build (`subsdk1` `d7e4df38…`, `eight-player
 
 ### 1.1.2 (465 records, December 2026)
 
-The 465-record build is `subsdk1` `89d12fad…`, `eight-player.pchtxt` `35af1a40…`. The Windows tests below used the 462-record build before it (`1c835d47…`, `6abdbed6…`) or an earlier one. Details are in the private STATUS.
+The published build is `subsdk1` `00e0a15c…`, `eight-player.pchtxt` `74b70199…`: the 465 records with the road fix. Only the first item below used it. "465 records" in the other items means the build before that fix (`89d12fad…`, `35af1a40…`). The Windows tests below used the 462-record build before it (`1c835d47…`, `6abdbed6…`) or an earlier one. Details are in the private STATUS.
+- Linux (Ubuntu 24.04, RTX 3090), the published build: one full Mushroom Cup each with 5, 7 and 8 players, back at the menu after the award ceremony, with no guest exceptions. The game's own four views had view numbers 0–3 at all 12 race starts, which the road fix depends on. The road was visible in all 88 pictures of the spare race camera (5 and 7 players, four tracks) and in 96 views sampled with 8 players. The automatic screen check did not pass six of the race starts, where it miscounted the views, so the pictures were looked at instead.
 - Windows (Radeon RX 9070 XT), the 462-record build: races with 8, then 4, then 8 players in one session, each with the right screen layout and no crash. A film of the 8-player opening shows all eight views fading in and swinging together.
 - Windows, the build before the opening-camera change (same 462 patch records): races with 8, 4, 8, 6, 5 and 4 players in one session, each with the right layout. With 8 players, every chosen character had its mark in the first and third rounds.
 - Windows, an earlier build (459 records): character select through driving at 4–8 players. At 8 players, all 76 part icons loaded, and the gliders of players 5–8 opened again after they cancelled.
@@ -76,7 +77,7 @@ The 465-record build is `subsdk1` `89d12fad…`, `eight-player.pchtxt` `35af1a40
 - Linux, 465 records: one full 4-player cup as a control, also with no guest exceptions.
 - Linux, 465 records, 6 and 7 players: one full Mushroom Cup each in a fresh boot, back at the menu after the award ceremony, with no guest exceptions. The automatic screen check found all six views at the start of all four 6-player races. It did not pass the 7-player races, because it counted the spare race camera as an eighth player; it read a rank and a lap for all seven players in each of them.
 - Linux, 462 records: one full 5-player Mushroom Cup ended cleanly, with no guest exceptions.
-- Not tested: whole cups on Windows on 1.1.2, the race opening in suyu with 6 or 7 players, the refused pick with 6 or 7 players, the same screens with the pass owned, macOS hosts, real hardware.
+- Not tested: 4- and 6-player cups on the published build, whole cups on Windows on 1.1.2, the race opening in suyu with 6 or 7 players, the refused pick with 6 or 7 players, the same screens with the pass owned, macOS hosts, real hardware.
 
 ## Rooms/LAN and internet
 

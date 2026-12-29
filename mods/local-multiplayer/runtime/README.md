@@ -164,6 +164,10 @@ their index. Offsets below are in the manifest's `entry_offsets`.
   at `0x43B77C`, `0x43B654` and `0x43B6D0`: a cell keeps its white "chosen" plate, or its raised
   look, while one of players 5..8 has it locked or points at it. The native answer comes first,
   and with four or fewer players it is the only one.
+- Borrowed Mii `mk8_v3_mii_seat` (`v3_mii_seat.c`), `BL` records at `0xD4F14`, `0xD51E8` and
+  `0xD5310`: the menu's entries without a player show player 1's racer, and when that is a Mii the
+  driver's constructor now takes player 1's Mii too. A player with a Mii of their own keeps the
+  native answer, so races and seated players are untouched.
 - Refused pick `mk8_s2_refused` (`s2_pick.c`), `BL` record at `0x4B93C4`: when the Booster Course Pass
   notice about a locked racer closes, the row of the player among 5..8 who asked is unlocked, so that
   player chooses again. The game's ownership answer is untouched; players 1..4 get the native call.

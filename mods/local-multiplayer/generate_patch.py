@@ -96,6 +96,8 @@ HOOKS = {
     # the two BtnCursor Out methods, which send the sidecar cursors Out with the page's four.
     0x890C18:('mk8_hook_v3_views',True),
     0x890CE8:('mk8_hook_v3_views',True),
+    # The Mii's face is a model of its own, built outside both helpers and the holder, with the same fixed count of 4.
+    0x821428:('mk8_hook_v3_views',True),
     0x442BDC:('mk8_hook_v3_out',True),
     0x442C68:('mk8_hook_v3_out_handler',True),
     # V3-parts (runtime/v3_parts.c): the Lyt page kind for 5..8 players, the parts scene's per-player descriptor
@@ -388,6 +390,10 @@ HOOKS = {
     0x43B77C:('mk8_v3cm_decided',True),
     0x43B654:('mk8_v3cm_hovered',True),
     0x43B6D0:('mk8_v3cm_hovered',True),
+    # V3-mii-seat (runtime/v3_mii_seat.c): the driver's constructor finds the Mii of a menu entry that shows player 1's racer.
+    0xD4F14:('mk8_v3_mii_seat',True),
+    0xD51E8:('mk8_v3_mii_seat',True),
+    0xD5310:('mk8_v3_mii_seat',True),
     # End-of-GP at 5..8 humans (runtime/v3_gp_end.S, V3-GP-end; re-pointed from runtime/v3_voice_guard.S). The RecorderVoice
     # playback entry (B record): 1..4 humans run natively; 5..8 skip a frame whose event count exceeds the recorder's capacity.
     0x3A8484:('mk8_hook_v3ge_voice',False),

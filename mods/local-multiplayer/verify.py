@@ -37,6 +37,8 @@ SITES = {
     0x4BB2F0: 4, 0x4BB320: 4, 0x4BB34C: 4, 0x4BB360: 4, 0x40C3D8: 4,
     # V3-cell-mark: three tests in the character cell's look functions.
     0x43B77C: 4, 0x43B654: 4, 0x43B6D0: 4,
+    # V3-mii-seat: the three seat lookups in the driver's constructor.
+    0xD4F14: 4, 0xD51E8: 4, 0xD5310: 4,
     # RecorderVoice playback entry and its two calls.
     0x3A8484: 4, 0x3A8528: 4, 0x3A8538: 4,
     # Award evaluator setup, the evaluators' seat reads and status-slot addresses.
@@ -63,6 +65,7 @@ SITES = {
     # V3: the native instruction in the model-holder helpers 0x890BD8 / 0x890CBC, and the byte-store tails of the BtnCursor Outs.
     0x890C18: 4,
     0x890CE8: 4,
+    0x821428: 4,
     0x442BDC: 4,
     0x442C68: 4,
     # V3-stands: the native instruction, the stand camera preset address in the row writer 0x147488.
@@ -444,7 +447,7 @@ for _site in _status['hooks']:
 SITES.update({address: 4 for address in STATUS_SITES})
 # SHA-256 of the original bytes of every patch location, concatenated in address order. It pins all of them as strongly
 # as the bytes themselves would, without this repo carrying any original word: the words are read from the user's dump.
-SITES_SHA256 = '54ac9d7f500af71fdf06d458bffabed6cf7a52b4afe49af9a518313df809802d'
+SITES_SHA256 = 'ac7c6657356b5ab913e73500be88b2b456e32f37f89e2f739c3fc91e58a85c06'
 
 
 class _DumpWords(Mapping):

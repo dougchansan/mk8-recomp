@@ -5,6 +5,9 @@
  *                       holder-arg + 4: w8 = mk8_v3_model_views(). The holder-arg ctor 0x69EB94 was called just before,
  *                       and x0..x7, x9 and the flags are all redefined before their next use, so the C call clobbers
  *                       nothing live; x30 is saved by both functions' prologues (0x890BE4, 0x890CC8).
+ *   0x821428            The same stub for the Mii face model, which 0x82131C builds without a holder (create argument + 8).
+ *                       w8 is the count there too; x0..x2 and w8 are redefined before their next use and x30 is saved by
+ *                       the prologue.
  *   0x442BDC  BL in place of the native instruction, the tail of BtnCursor::Out 0x442B60 (x19 = the cursor).
  *   0x442C68  BL in place of the native instruction, the tail of the handler's Out 0x442BF0 (x19 = cursor + 0x30).
  *             Both tails only restore callee-saved registers and return, so the call clobbers nothing live either. */

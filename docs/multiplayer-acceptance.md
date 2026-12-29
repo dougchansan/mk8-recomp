@@ -79,6 +79,15 @@ The published build is `subsdk1` `00e0a15c…`, `eight-player.pchtxt` `74b70199�
 - Linux, 462 records: one full 5-player Mushroom Cup ended cleanly, with no guest exceptions.
 - Not tested: 4- and 6-player cups on the published build, whole cups on Windows on 1.1.2, the race opening in suyu with 6 or 7 players, the refused pick with 6 or 7 players, the same screens with the pass owned, macOS hosts, real hardware.
 
+### 1.1.3 (469 records, December 2026)
+
+Tested in suyu on Linux (Ubuntu 24.04, RTX 3090) with the 469-record build (`subsdk1` `3af95ddc…`, `eight-player.pchtxt` `9f40cfd1…`), with player 1 as a Mii (checked in memory). Details are in the private STATUS.
+- Freeze in 1.1.2: with 8 players and a Mii, the first race froze about 18 seconds after the start, in both of two tries. The Mii's face model had room for four views. It now has room for all of them.
+- Black screen after a race: with only that fix, quitting a race to the menu ended in a black screen with 8 players (one try) and with 4 players (two tries). The unmodified game with 4 players came back to the menu. The mod builds eight menu entries, and those without a player borrow player 1's racer; the game then looked for the Mii through the entry's own empty seat. It now takes player 1's Mii. 1.1.2 contains the same code, but this was not run on it.
+- With both fixes: quitting a race came back to the menu with 8 and with 4 players (one try each), and a second 4-player race followed in the same session. One full 8-player Mushroom Cup came back to the menu after the award ceremony. There were no guest exceptions in any of these runs. The automatic screen check found all eight views at the start of three of the four races and was unsure about the first.
+- Known flaw: with 8 players, the top of player 1's Mii list is cut off by the screen edge.
+- Not tested: 2, 3 and 5–7 players on this build, a Mii picked by players 2–8, Windows and macOS hosts, real hardware.
+
 ## Rooms/LAN and internet
 
 `room-transport-probe-20261116/README.txt` and `run.log` record a CPU-only localhost room-library harness: two members, distinct assigned IPs, eight byte-equal 1024-byte payloads across LDN ScanResp/Proxy UDP, both directions and unicast/broadcast, followed by clean leave. This bounded localhost transport pass does not establish gameplay, actual LDN service, multi-host LAN, internet/WAN, NAT traversal or retail NSO behavior.

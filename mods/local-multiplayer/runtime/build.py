@@ -776,6 +776,9 @@ V3OP_SPECS = (
     ('fader_moves', 'u32', 1, 0x14), ('frames', 'u32', 4, 0x18), ('kept_out', 'u32', 1, 0x28), ('fader_id', 'u32', 1, 0x2C))
 V3OP_SIZE = 0x30
 V3OP_ENTRIES = ('__wrap_mk8_v3e_frame', '__wrap_mk8_v3_is_spare_director')
+# V3-mii-seat (runtime/v3_mii_seat.c): a menu entry built from player 1's racer also takes player 1's Mii. The three calls of the
+# seat lookup in the driver's constructor 0xD4E0C.
+V3MS_SITES = ((0xD4F14, 'mk8_v3_mii_seat', 0x87EDF8), (0xD51E8, 'mk8_v3_mii_seat', 0x87EDF8), (0xD5310, 'mk8_v3_mii_seat', 0x87EDF8))
 # V3-GP-end (runtime/v3_gp_end.c, v3_gp_end.S): the end-of-cup limits of package 431 lifted for 5..8 humans. The award count
 # record 0x5519E4, the voice entry 0x3A8484 and the view-target record 0xD0CD8 are re-pointed from v3_voice_guard.S; seven D[i]
 # reads, eight status-slot addresses and the two calls of the voice playback are new BL records; the tier-loop REPLACEMENTS and
@@ -956,6 +959,7 @@ V3V_SPECS = (
 V3_SITES = (
     (0x890C18, 'mk8_hook_v3_views', W(0x890C18), IM(0x890C18) + '; the model holder view count (0x890BD8)'),
     (0x890CE8, 'mk8_hook_v3_views', W(0x890CE8), IM(0x890CE8) + '; the model holder view count (0x890CBC)'),
+    (0x821428, 'mk8_hook_v3_views', W(0x821428), IM(0x821428) + '; the Mii face model view count (0x82131C)'),
     (0x442BDC, 'mk8_hook_v3_out', W(0x442BDC), I(0x442BDC) + '; tail of BtnCursor::Out 0x442B60'),
     (0x442C68, 'mk8_hook_v3_out_handler', W(0x442C68), I(0x442C68) + '; tail of the handler Out 0x442BF0'),
 )
@@ -1357,6 +1361,8 @@ def main():
     run(CLANG, *common, '-mgeneral-regs-only', '-fno-jump-tables', '-c', ROOT / 'v3_cell_mark.c', '-o', OUT / 'v3_cell_mark.o')
     # V3-opening (the opening camera of players 5..8, the fade over views 7 and 8); FP code; appended for stable text entries.
     run(CLANG, *common, '-fno-vectorize', '-fno-slp-vectorize', '-c', ROOT / 'v3_opening.c', '-o', OUT / 'v3_opening.o')
+    # V3-mii-seat (the Mii of a menu entry that shows player 1's racer); appended for stable text entries.
+    run(CLANG, *common, '-mgeneral-regs-only', '-fno-jump-tables', '-c', ROOT / 'v3_mii_seat.c', '-o', OUT / 'v3_mii_seat.o')
     elf = OUT / 'guest.elf'
     # --wrap: the calls of mk8_autoready_bound (the C6 ready hook, hooks.S) resolve to __wrap_mk8_autoready_bound = S2's
     # mk8_s2_ready_bound, which calls the original as __real_mk8_autoready_bound. No earlier source, stub or record changes.
@@ -1409,7 +1415,7 @@ def main():
         OUT / 'v3_gp_end_hooks.o', OUT / 'v3_gp_end.o',
         OUT / 'v3_dialog_layer_hooks.o', OUT / 'v3_dialog_layer.o',
         OUT / 'v3_turntables_hooks.o', OUT / 'v3_turntables.o',
-        OUT / 'v3_parts_icons.o', OUT / 'v3_parts_focus.o', OUT / 'v3_cell_mark.o', OUT / 'v3_opening.o',
+        OUT / 'v3_parts_icons.o', OUT / 'v3_parts_focus.o', OUT / 'v3_cell_mark.o', OUT / 'v3_opening.o', OUT / 'v3_mii_seat.o',
         '-o', elf)
     assert not subprocess.check_output([str(NM), '-u', str(elf)], text=True).strip()
     relocations = subprocess.check_output([str(READOBJ), '--relocations', str(elf)], text=True)
@@ -2290,6 +2296,9 @@ def main():
     assert min(sym['mk8_v3cm'], sym['mk8_v3cm_off']) > max(sym['mk8_v3pf'], sym['mk8_v3pf_off'])
     assert min(sym[name] for name in V3OP_ENTRIES) > max(sym[n] for n in V3CM_ENTRIES)
     assert min(sym['mk8_v3op'], sym['mk8_v3op_off']) > max(sym['mk8_v3cm'], sym['mk8_v3cm_off'])
+    for site, symbol, target in V3MS_SITES:
+        assert decode_call(W(site), site) == target, hex(site)
+        assert sym[symbol] > max(sym[n] for n in V3OP_ENTRIES)
     # V3-models: the holder stub saves the caller-saved registers, passes w20 and stores the result as the holder's view byte.
     holder_words = struct.unpack_from('<22I', image, sym['mk8_hook_v3m_holder'])
     assert holder_words[9] == 0x2A1403E0 and holder_words[11] == 0x39026A60 and holder_words[21] == 0xD65F03C0
@@ -2589,7 +2598,7 @@ def main():
             'mk8_hook_v3po_owner', 'mk8_hook_v3po_poll', 'mk8_hook_v3po_poll_native_b', 'mk8_hook_v3po_desc_hk',
             'mk8_hook_v3po_desc_btn', '__wrap_mk8_v3h_gate', 'mk8_v3po_desc', 'mk8_v3po_poll',
             'mk8_hook_v3po_dlgb', 'mk8_hook_v3po_dlgb_native_b', 'mk8_v3po_dlgb',
-            *V3GE_ENTRIES, *V3DL_ENTRIES, *V3TT_ENTRIES, *V3PI_ENTRIES, *V3PF_ENTRIES, *V3CM_ENTRIES,
+            *V3GE_ENTRIES, *V3DL_ENTRIES, *V3TT_ENTRIES, *V3PI_ENTRIES, *V3PF_ENTRIES, *V3CM_ENTRIES, V3MS_SITES[0][1],
             'mk8_hook_v3w_register', 'mk8_hook_v3w_cell', 'mk8_hook_v3w_player', 'mk8_hook_v3w_scale', 'mk8_hook_v3w_pause', 'mk8_v3w_register', 'mk8_v3w_player', 'mk8_v3w_scale', 'mk8_v3w_close', 'mk8_v3w_pause',
             'mk8_hook_v3w_records', 'mk8_hook_v3w_select', 'mk8_v3w_records', 'mk8_hook_v3w_padcolour', 'mk8_hook_v3w_hudcolour', 'mk8_hook_v3w_start', 'mk8_hook_v3w_update', 'mk8_v3w_start', 'mk8_v3w_update',
             'mk8_v3q_tab98', 'mk8_v3q_taba0', 'mk8_v3q_taba8', '__wrap_mk8_valid_pre',
@@ -4065,6 +4074,11 @@ def main():
         'switches': {'mk8_v3cm_off': "1 = a character cell's plate and raised look count players 1..4 only (live)"},
         'sites': [{'main_offset': f'0x{site:x}', 'call': 'bl', 'symbol': symbol, 'native': f'0x{target:x}'}
                   for site, symbol, target in V3CM_SITES],
+    }
+    manifest['v3ms'] = {
+        'version': 1,
+        'sites': [{'main_offset': f'0x{site:x}', 'call': 'bl', 'symbol': symbol, 'native': f'0x{target:x}'}
+                  for site, symbol, target in V3MS_SITES],
     }
     manifest['v3op'] = {
         'version': 1,

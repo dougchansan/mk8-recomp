@@ -9,6 +9,7 @@
 #define MAIN_TO_GUEST_STRIDE UINT64_C(0x1a4f000)
 #define BIND_MAGIC UINT64_C(0x4d4b3842494e4431) /* "MK8BIND1" */
 #define M4_VPTR UINT64_C(0x1278940)             /* the character-select scene class */
+#define CHARA_MII 0x1du
 #define NONE 0xffffffffu
 
 typedef struct {
@@ -132,10 +133,23 @@ EXPORT uint32_t mk8_bind_loop_bound(void *scene, uint32_t n) {
     return r;
 }
 
+/* The game's own test for a Booster Course racer (0x2C..0x33), as on confirm (0x4BBEC0..0x4BBEDC): 0 = the player may use it.
+ * 0x873BB0 writes one word through x8; a struct above 16 bytes makes the compiler pass x8. */
+typedef struct { uint32_t why, rest[7]; } mk8_racer_state;
+
+static int racer_locked(uint32_t character) {
+    uintptr_t base = main_base();
+    if (character - 0x2cu > 7u) {
+        return 0;
+    }
+    const uint8_t *owned = ((const uint8_t *(*)(void))(base + UINT64_C(0x8bd304)))();
+    return !ok(owned) || ((mk8_racer_state (*)(const uint8_t *, const uint32_t *))(base + UINT64_C(0x873bb0)))(owned, &character).why;
+}
+
 /* F2/F3: called before SetKind for player index p >= 4 (rec = the record 0x8CE550 returned). Records
  * the call and cross-checks rec against the sidecar D-map, then, for 5 <= R <= 8 and p < R in the M4
  * scene class, commits the sidecar selection to the record with the four setters, in the order of
- * the native four-player block: 0x420188 (character, w2 = variant 0, w3 = 0), 0x420954 (body,
+ * the native four-player block: 0x420188 (character, w2 = variant 0, w3 = 0, but a Mii keeps its own), 0x420954 (body,
  * rec+0x210), 0x420A1C (tire, +0x214), 0x420AE4 (glider, +0x218). The setters run before SetKind so
  * that its recount already sees kind 0 with all four ids set. */
 EXPORT void mk8_bind_commit(int32_t rec, uint32_t p, void *scene) {
@@ -167,9 +181,12 @@ EXPORT void mk8_bind_commit(int32_t rec, uint32_t p, void *scene) {
         b->setter_skip_rec++;
         return;
     }
-    uint32_t character = mk8_extra_selection[1][k];
-    if (character == NONE) {
-        character = mk8_extra_selection[0][k];
+    /* Array 0 is the racer the player is on. Array 1 ("last valid") is written for ids below 0x2C only (0x4BC044), so for the
+     * racers 0x2C..0x33 it still names the one the cursor passed before. It is the answer when array 0 is empty or on a racer
+     * that is locked: a second confirm while the shop notice is open can get past the native check. */
+    uint32_t character = mk8_extra_selection[0][k];
+    if (character == NONE || racer_locked(character)) {
+        character = mk8_extra_selection[1][k];
     }
     uint32_t body = mk8_extra_selection[2][k];
     uint32_t tire = mk8_extra_selection[3][k];
@@ -185,8 +202,19 @@ EXPORT void mk8_bind_commit(int32_t rec, uint32_t p, void *scene) {
     b->setter_last_rec = rec;
     b->setter_last_p = p;
     uintptr_t base = main_base();
+    uint32_t body_type = 0, size = 0;
+    if (character == CHARA_MII) {      /* the suit colour and size character select gave the seat (chn_chara.c) stay */
+        const uint8_t *players = ((const uint8_t *(*)(void))(base + UINT64_C(0x8bd33c)))();
+        const uint8_t *const *records = ok(players) && (uint32_t)rec < *(const volatile uint32_t *)(players + 0x50)
+                                            ? *(const uint8_t *const *const *)(players + 0x58) : 0;
+        const uint8_t *seat = ok(records) ? records[rec] : 0;
+        if (ok(seat) && *(const volatile uint32_t *)(seat + 0x21c) == CHARA_MII) {
+            body_type = seat[0x220];
+            size = seat[0x221];
+        }
+    }
     ((void (*)(int32_t, const uint32_t *, uint32_t, uint32_t))(base + UINT64_C(0x420188)))(
-        rec, &character, 0, 0);
+        rec, &character, body_type, size);
     ((void (*)(int32_t, const uint32_t *))(base + UINT64_C(0x420954)))(rec, &body);
     ((void (*)(int32_t, const uint32_t *))(base + UINT64_C(0x420a1c)))(rec, &tire);
     ((void (*)(int32_t, const uint32_t *))(base + UINT64_C(0x420ae4)))(rec, &glider);

@@ -88,6 +88,14 @@ Tested in suyu on Linux (Ubuntu 24.04, RTX 3090) with the 469-record build (`sub
 - Known flaw: with 8 players, the top of player 1's Mii list is cut off by the screen edge.
 - Not tested: 2, 3 and 5–7 players on this build, a Mii picked by players 2–8, Windows and macOS hosts, real hardware.
 
+### 1.1.4 (469 records, December 2026)
+
+The build is `subsdk1` `e8b01445…`, `eight-player.pchtxt` `e3c694e9…`; the public source reproduces both.
+- Wrong racer: for players 5–8 the race read the menu's "last valid" racer, which the game does not write for racers 44–51. It now reads the player's own selection, and uses the other one only when that is empty or the racer is locked.
+- suyu on Linux (Ubuntu 24.04, RTX 3090), without the Booster Course Pass: one 8-player race with Miis on players 1, 5 and 8, racer 10 on player 6 and racer 20 on player 7. The racers read from memory at character select and in the race were the same for all eight. Quitting came back to the menu, with no guest exceptions. The race ran at about 42–44 FPS.
+- Native runtime on Windows, same module: races with 8, 6 and 4 players, with players 5–8 on racers 44–47 and 49–51 and on Miis. All raced as picked and came back to the menu.
+- Not tested: racers 44–51 in suyu, whole cups, 2–7 players in suyu, a locked racer in a real race (host tests only), Windows and macOS hosts for suyu, real hardware.
+
 ## Rooms/LAN and internet
 
 `room-transport-probe-20261116/README.txt` and `run.log` record a CPU-only localhost room-library harness: two members, distinct assigned IPs, eight byte-equal 1024-byte payloads across LDN ScanResp/Proxy UDP, both directions and unicast/broadcast, followed by clean leave. This bounded localhost transport pass does not establish gameplay, actual LDN service, multi-host LAN, internet/WAN, NAT traversal or retail NSO behavior.

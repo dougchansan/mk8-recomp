@@ -27,8 +27,9 @@
  *       0x4B5260, the scene's pending loop 0x4BB124): for 4 <= p < min(N, 8) the clamped index becomes p + 4, player p's own
  *       sidecar queue at scene + 0xA68 + 0x28 (p - 4), as Switch 2's eight records. The consumer gets the always-empty record 12
  *       instead and mk8_chn_drain serves the player's queue in its place: one event per frame, like the native, whose preview
- *       part (0x13D234(table, p, chara != -1), reaching T1 / the P8 builders) it repeats; the seat commit (0x87504C, the
- *       character record 0x4207DC) stays with the S2 / C8 sidecar paths, which own players 5..8's selection.
+ *       part (0x13D234(table, p, chara != -1), reaching T1 / the P8 builders) it repeats. Event -1 is the hover of the Mii cell:
+ *       the native first puts the seat on its Mii (0x4207DC), and without that the reload showed the racer hovered before, so
+ *       mii_seat does it for the player's own seat. Players 5..8 have no Mii list, so the other events (0x87504C) do not come.
  *   P   the link wraps mk8_s2_guard (--wrap): for the 3D preview writes (which 1) of players 4..R-1 below N on an M6/M8 object
  *       the native runs (T1 / T2 make it safe); the record setter (which 0), N = 4 (mk8_scm_n_native = 1) and every other case
  *       keep the S2 guard.
@@ -50,6 +51,7 @@
 #define ENTRY_WRITER 0x13d234u    /* (table, p, flag): the preview entry writer (its entry is the P8 record) */
 #define SCENE_ROOT 0x7f7ac0u      /* () -> the scene root: [root + 0x190 + 8 * 4] the menu sequence, its +0x238 the table */
 #define CHARA_N 0x8c0u
+#define CHARA_MII 0x1du
 #define SCM_OBJ 0x30u             /* mk8_scm.obj[6] */
 
 typedef struct {
@@ -104,9 +106,11 @@ EXPORT const uint32_t mk8_chn_layout[MK8_CHN_LAYOUT_WORDS] = {
 };
 
 extern volatile uintptr_t mk8_global_owner;
+extern volatile uint32_t mk8_extra_selection[5][4];
 extern uint8_t mk8_scm[MK8_SCM_BLOCK_SIZE];
 /* hidden: with -fno-plt a default-visibility external call would go through a GOT slot, which nothing relocates here */
 extern uint32_t mk8_extend_player_table(void *table, unsigned index) __attribute__((visibility("hidden")));
+extern void *mk8_extended_get_handle(uint32_t player_index) __attribute__((visibility("hidden")));
 extern uint32_t mk8_p8_extend(void *table, uint32_t index) __attribute__((visibility("hidden")));
 extern uint32_t __real_mk8_s2_guard(uint32_t p, uintptr_t scene, uint32_t which) __attribute__((visibility("hidden")));
 
@@ -228,6 +232,40 @@ static uintptr_t preview_table(void) {
     return ok(seq) ? ptr_at(seq, 0x238) : 0;
 }
 
+/* What 0x4207DC(p, record) does for a Mii without an amiibo suit, on player p's own seat: suit colour and body from the Mii, its size
+ * class, then the setter 0x420188. The native resolves the seat and the suit through player 1 for p >= 4. Only while the player is
+ * still on the Mii cell and the seat is the one the model update reads for entry p (v3_preview.c), with a filled Mii record. */
+typedef struct { uint32_t size, rest[7]; } mii_size;   /* 0x82006C writes one word through x8; above 16 bytes the ABI passes x8 */
+
+static void mii_seat(uint32_t p) {
+    uintptr_t players, records, seat, mii, faces;
+    uint32_t chara = CHARA_MII, body, colour;
+    int32_t rec;
+    if (mk8_extra_selection[0][p - 4] != CHARA_MII) {
+        return;
+    }
+    players = NATIVE(uintptr_t (*)(void), 0x8bd33cu)();
+    rec = NATIVE(int32_t (*)(void *), 0x8ce550u)(mk8_extended_get_handle(p));
+    if (!ok(players) || rec < 0 || rec != (int32_t)u32_at(players, 0x1cc + 4 * p) || (uint32_t)rec >= u32_at(players, 0x50)) {
+        return;
+    }
+    records = ptr_at(players, 0x58);
+    seat = ok(records) ? ptr_at(records, 8 * (uint32_t)rec) : 0;
+    if (!ok(seat) || u32_at(seat, 0x23c) != 1) {
+        return;
+    }
+    faces = NATIVE(uintptr_t (*)(void), 0x820f68u)();
+    if (!ok(faces)) {
+        return;
+    }
+    mii = seat + 0x240;
+    body = NATIVE(uint32_t (*)(uintptr_t), 0x821b28u)(mii);
+    colour = NATIVE(uint32_t (*)(uintptr_t), 0x821aacu)(mii);
+    colour = NATIVE(uint32_t (*)(uint32_t, uint32_t), 0x86ff88u)(body, colour);
+    NATIVE(void (*)(int32_t, const uint32_t *, uint32_t, uint32_t), 0x420188u)(
+        rec, &chara, colour, NATIVE(mii_size (*)(uintptr_t, uintptr_t), 0x82006cu)(ptr_at(faces, 0x1f8), mii).size);
+}
+
 /* The consumer's work for player p's own queue, one event per call as 0x4B9024 does: the event at the head (an 8-byte record,
  * the character id in the low word, a busy byte at +4 that the native leaves queued), its preview write
  * 0x13D234(table, p, chara != -1), then head and count advance. */
@@ -246,6 +284,9 @@ static void drain(mk8_chn_block *b, uintptr_t scene, uint32_t p) {
     b->drain_events[k]++;
     b->drain_last_chara[k] = chara;
     table = preview_table();
+    if (chara == NONE) {
+        mii_seat(p);
+    }
     if (table) {
         NATIVE(void (*)(uintptr_t, uint32_t, uint32_t), ENTRY_WRITER)(table, p, chara != NONE);
         b->drain_preview[k]++;

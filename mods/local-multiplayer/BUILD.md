@@ -1,4 +1,4 @@
-# Building MK8D Local Multiplayer 1.1.3 from source
+# Building MK8D Local Multiplayer 1.1.4 from source
 
 This produces the mod's two files, `exefs/eight-player.pchtxt` and `exefs/subsdk1`. You need your own dump of Mario Kart 8 Deluxe update 4.0.0. The source contains no instruction words from the game. Every original instruction the hooks replay, and every value the patch checks against, is read from your dump's `main` while you build; `subsdk0` is read only to place the module. The resulting files contain those few relocated instructions, so build them yourself and do not redistribute them.
 
@@ -21,7 +21,7 @@ python verify.py PATH_TO_YOUR_EXEFS/main
 2. `generate_patch.py` checks your `main` again (build ID, segment hashes and a SHA-256 fingerprint of the 469 locations the patch replaces), then writes `exefs/eight-player.pchtxt` and copies the module to `exefs/subsdk1`. It refuses any other game version.
 3. `verify.py` checks the build ID, the segment hashes and every patched location again.
 
-The tested build of these sources gives `subsdk1` SHA-256 `3af95ddc4204f17c18f36f10275b545c83eb03308b40dcae9e2ee51881a45708` and `eight-player.pchtxt` SHA-256 `9f40cfd14e9edb5683b8688f57e1588ddbdde66da89643ff2769b5401b570c41`. Install the two files as described in `INSTALL.md`.
+The tested build of these sources gives `subsdk1` SHA-256 `e8b014457a807b1f02626327d66c29f5582a8963187724ab5d2290b7aa0be359` and `eight-player.pchtxt` SHA-256 `e3c694e9845ca5b52811bf3ea58d49a364a7796ab09402375f4f02bcc81460b4`. Install the two files as described in `INSTALL.md`.
 
 ## Layout
 

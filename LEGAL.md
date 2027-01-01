@@ -47,7 +47,7 @@ The suyu-hosted keyed baseline/export workflow is retired. See the
 ## Licensing
 
 GPL-3.0-or-later, matching upstream. The emulator fork carries
-[`PROVENANCE.md`](https://github.com/dougchansan/suyu-v0.0.4/blob/mk8-recomp/PROVENANCE.md),
+[`PROVENANCE.md`](https://github.com/suyu-emu/suyu-main/blob/mk8-recomp/PROVENANCE.md),
 which records the base commit it descends from and enumerates the significant
 changes, as GPL-3 §5(a) requires. Complete corresponding source for everything
 distributed here is public in these repositories.

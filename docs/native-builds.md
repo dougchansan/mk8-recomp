@@ -47,7 +47,7 @@ and Visual Studio C/C++ build tools. Source preparation requires an unused outpu
 directory and checks file hashes:
 
 ```powershell
-git clone --no-checkout https://github.com/dougchansan/suyu-v0.0.4 suyu-source
+git clone --no-checkout https://github.com/suyu-emu/suyu-main suyu-source
 git -C suyu-source fetch origin 347fcf91d95cd39cb5c3db50f1b6d827ad699311
 python scripts/prepare-native-source.py --source ./suyu-source --output ./native-source
 ```

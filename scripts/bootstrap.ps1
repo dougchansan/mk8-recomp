@@ -65,7 +65,7 @@ if (Test-Path -LiteralPath (Join-Path $Root '.gitmodules')) {
     git submodule update --init --recursive --depth 1 --jobs 8
     Pop-Location
 } else {
-    git clone --quiet https://github.com/dougchansan/suyu-v0.0.4.git -b mk8-recomp $SuyuSrc
+    git clone --quiet https://github.com/suyu-emu/suyu-main.git -b mk8-recomp $SuyuSrc
     Push-Location $SuyuSrc
     git submodule update --init --recursive --depth 1 --jobs 8
     Pop-Location

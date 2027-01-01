@@ -24,7 +24,7 @@ set(SIRIT_TESTS OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(sirit EXCLUDE_FROM_ALL GIT_REPOSITORY https://github.com/eden-emulator/sirit GIT_TAG b870b062998244231a4f08004d3b25151732c5c5)
 FetchContent_Declare(unordered_dense EXCLUDE_FROM_ALL GIT_REPOSITORY https://github.com/martinus/unordered_dense GIT_TAG 7b55cab8418da1603496462ce3ccdb4cb1dc3368)
 # Only its sources are used, none of its build files or submodules.
-FetchContent_Declare(suyu GIT_REPOSITORY https://github.com/dougchansan/suyu-v0.0.4 GIT_TAG 5949cab3ba93233ddd1c319bfc6f010f6cfa910a
+FetchContent_Declare(suyu GIT_REPOSITORY https://github.com/suyu-emu/suyu-main GIT_TAG 5949cab3ba93233ddd1c319bfc6f010f6cfa910a
     GIT_SUBMODULES "" SOURCE_SUBDIR none)
 FetchContent_MakeAvailable(boost fmt SPIRV-Headers sirit unordered_dense suyu)
 if(NOT TARGET sirit::sirit)

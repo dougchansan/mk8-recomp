@@ -37,7 +37,11 @@ python tools/play.pyw
 
 The window sets the number of players, full screen, frame rate (60, 120 or 240), picture size, sharpening and ultrawide, and shows which controller belongs to which player. On an ultrawide screen the race display moves out to the edges.
 
-Your save is `local/play/runtime/user/save/userdata.dat`. The last ten are kept in `local/play/save-backups`, and the window can bring in a save of yours. A new save starts with one standard Mii, because the game insists on having one and the console's Mii editor does not exist here.
+Your save is `local/play/runtime/user/save/userdata.dat`. The last ten are kept in `local/play/save-backups`, and the window can bring in a save of yours. A new save starts with one standard Mii, because the game insists on having one.
+
+### Your own Miis
+
+**Miis...** in the window opens a Mii maker: face, hair, eyes, glasses, beard, height and so on, with a picture you can turn. Save, start the game, and they are in the Mii list on the character screen. There is room for 60. They are kept in `local/play/runtime/user/mii.bin`, with the version before in `mii-before.bin`.
 
 ## Known problems
 
@@ -60,6 +64,7 @@ Your save is `local/play/runtime/user/save/userdata.dat`. The last ten are kept 
 | `tools/game_shaders/`, `tools/make_shaders.py` | find the shaders in your files and translate them to SPIR-V |
 | `tools/make_system_files.py` | makes the fonts and version record |
 | `tools/make_mii_parts.py` | draws the heads, hair and faces of Miis |
+| `tools/mii_maker.py`, `tools/mii_draw.py` | the window to make Miis, and its pictures |
 | `tests/` | unit tests: build with `--tests`, then `ctest --test-dir local/build` |
 
 `IN-BETWEEN-FRAMES.md` explains the 120 and 240 fps modes, `BUILD-SPEED.md` the compile options. Some comments name `docs/` files of the original project that are not included here.

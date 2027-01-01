@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <mutex>
 #include <optional>
+#include <vector>
 #include "win_compat.h"
 #ifndef _WIN32
 #include <fcntl.h>
@@ -277,18 +278,31 @@ std::shared_ptr<Service> native_fsp_proxy() {
 }
 ServiceRegistrar r_fsp("fsp-srv",[]{return native_fsp_proxy();});
 
-// The player's own Mii: none until the game asks for one (a new save does, svc_applets.cpp), then always the same one.
+// The player's own Miis, as tools/mii_maker.py wrote them: one CharInfo after the other. Without any the game asks for one
+// on a new save (svc_applets.cpp) and gets a standard one, which is then always the same.
 struct UserMii {
-    std::optional<mii::CharInfo> mii;
+    static constexpr size_t kMostMiis = 60;
+    std::vector<mii::CharInfo> miis;
     unsigned changes = 0;
     std::string path = plat::data_root() + "/user/mii.bin";
     UserMii() {
+        FILE* f = std::fopen(path.c_str(), "rb");
+        if (!f) return;
         mii::CharInfo info{};
-        if (FILE* f = std::fopen(path.c_str(), "rb")) {
-            if (std::fread(&info, sizeof info, 1, f) == 1 && info.Verify() == mii::ValidationResult::NoErrors) mii = info;
-            else log("mii: %s is damaged and is not used", path.c_str());
-            std::fclose(f);
+        unsigned bad = 0;
+        size_t got = 0;
+        while (miis.size() < kMostMiis && (got = std::fread(&info, 1, sizeof info, f)) == sizeof info) {
+            if (info.Verify() == mii::ValidationResult::NoErrors && !find(info)) miis.push_back(info);
+            else bad++;
         }
+        std::fclose(f);
+        if (bad || (got && got != sizeof info)) log("mii: part of %s is damaged and is not used", path.c_str());
+        log("mii: %zu of the player's own", miis.size());
+    }
+    const mii::CharInfo* find(const mii::CharInfo& wanted) const {
+        for (const auto& info : miis)
+            if (info.create_id == wanted.create_id) return &info;
+        return nullptr;
     }
 };
 UserMii& user_mii() {
@@ -303,7 +317,7 @@ std::shared_ptr<Service> native_mii_database(){
         service.cmds[21]=[](IpcCtx& ctx){ // GetIndex(CharInfo)
             if(ctx.in_size!=sizeof(mii::CharInfo)||!ctx.in||!ctx.a.empty()||!ctx.b.empty()||!ctx.x.empty()||!ctx.c.empty()||!ctx.in_copy.empty()||!ctx.in_move.empty()||!ctx.in_objects.empty()||ctx.pid||ctx.send_pid)return 0xe401u;
             const auto info=ctx.arg<mii::CharInfo>(0);if(info.Verify()!=mii::ValidationResult::NoErrors)return 0xc87eu;
-            if(const auto& user=user_mii().mii;user&&user->create_id==info.create_id){ctx.push<int32_t>(0);return 0u;}
+            if(const auto* user=user_mii().find(info)){ctx.push<int32_t>(int32_t(user-user_mii().miis.data()));return 0u;}
             log("mii: native GetIndex: not in the user database");return 0x87eu;
         };
         service.cmds[5]=[](IpcCtx& ctx){ // SDK53 UpdateLatest: CharInfo[88], SourceFlag[4].
@@ -312,8 +326,8 @@ std::shared_ptr<Service> native_mii_database(){
             // MiiManager::UpdateLatest refreshes user-database records, not built-in presets.
             if(!(sources&1))return 0x87eu;
             const auto info=ctx.arg<mii::CharInfo>(0);if(info.Verify()!=mii::ValidationResult::NoErrors)return 0xc87eu;
-            if(const auto& user=user_mii().mii;user&&user->create_id==info.create_id){
-                if(!std::memcmp(&*user,&info,sizeof info))return 0x67eu; // not updated
+            if(const auto* user=user_mii().find(info)){
+                if(!std::memcmp(user,&info,sizeof info))return 0x67eu; // not updated
                 ctx.push(*user);return 0u;
             }
             log("mii: native UpdateLatest: not in the user database");
@@ -335,7 +349,7 @@ std::shared_ptr<Service> native_mii_database(){
             const auto sources=ctx.arg<uint32_t>(0);
             std::vector<mii::CharInfoElement> list; // the player's own first, then the built-in ones
             const auto& user=user_mii();
-            if((sources&1)&&user.mii)list.push_back({*user.mii,uint32_t(mii::Source::Database)});
+            if(sources&1)for(const auto& info:user.miis)list.push_back({info,uint32_t(mii::Source::Database)});
             if(sources&2)for(const auto& info:*defaults)list.push_back({info,uint32_t(mii::Source::Default)});
             const auto count=uint32_t(list.size());
             if(command==0){ctx.push<uint8_t>((sources&1)&&*seen!=user.changes);if(sources&1)*seen=user.changes;return 0u;}if(command==2){ctx.push(count);return 0u;}
@@ -427,13 +441,13 @@ ServiceRegistrar r_aoc("aoc:u", [] {
 
 void native_mii_add_user() {
     auto& user = user_mii();
-    if (user.mii) return;
+    if (!user.miis.empty()) return;
     std::array<uint8_t, 16> id{};
     if (BCryptGenRandom(nullptr, id.data(), ULONG(id.size()), BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0) fatal("native Mii entropy");
     auto info = mii::build_default(0, id);
     info.name = {};
     std::copy_n(u"Player", 6, info.name.data.begin());
-    user.mii = info;
+    user.miis.push_back(info);
     user.changes++;
     FILE* f = std::fopen(user.path.c_str(), "wb");
     const bool kept = f && std::fwrite(&info, sizeof info, 1, f) == 1;

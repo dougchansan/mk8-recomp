@@ -10,7 +10,7 @@ There is no download, and nothing from the game is in this repository. Everythin
 - 32 GB of memory is best for compiling (use `--jobs 4` with less), and about 30 GB of free disk space.
 - Visual Studio, or its free Build Tools, with "Desktop development with C++" (this includes CMake and Ninja).
 - [LLVM](https://llvm.org) 22: `winget install LLVM.LLVM`
-- Git, and Python 3.12 or newer, then: `python -m pip install capstone fonttools`
+- Git, and Python 3.12 or newer, then: `python -m pip install capstone fonttools numpy`
 - Your own copy of Mario Kart 8 Deluxe with **update 4.0.0**, already decrypted:
   - a folder with the ExeFS files `main`, `sdk`, `subsdk0` and `main.npdm`;
   - the RomFS with the update applied, as one file (about 12 GB).
@@ -41,7 +41,7 @@ Your save is `local/play/runtime/user/save/userdata.dat`. The last ten are kept 
 
 ## Known problems
 
-- Miis have no head unless you give `--mii-romfs`: the face parts belong to the console, not to the game, so a blank set is made instead.
+- Miis do not look exactly as on a console: the face parts belong to the console, not to the game, so `tools/make_mii_parts.py` draws a simpler set of its own. With `--mii-romfs` your own set is used instead.
 - The few texts drawn with a system font use Arial. For Chinese, Japanese or Korean give a font that has them with `--font`.
 - The first races stutter while the graphics driver compiles; later ones do not.
 - In a 3-player test one kart was still drawn black at the edge of a view.
@@ -58,7 +58,8 @@ Your save is `local/play/runtime/user/save/userdata.dat`. The last ten are kept 
 | `runtime/` | stands in for the console: memory, threads, files, sound, controllers, and graphics through Vulkan |
 | `games/mk8d/` | what is special to this game |
 | `tools/game_shaders/`, `tools/make_shaders.py` | find the shaders in your files and translate them to SPIR-V |
-| `tools/make_system_files.py` | makes the fonts, version record and blank Mii parts |
+| `tools/make_system_files.py` | makes the fonts and version record |
+| `tools/make_mii_parts.py` | draws the heads, hair and faces of Miis |
 | `tests/` | unit tests: build with `--tests`, then `ctest --test-dir local/build` |
 
 `IN-BETWEEN-FRAMES.md` explains the 120 and 240 fps modes, `BUILD-SPEED.md` the compile options. Some comments name `docs/` files of the original project that are not included here.

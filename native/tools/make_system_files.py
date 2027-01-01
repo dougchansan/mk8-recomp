@@ -4,14 +4,15 @@
 
   native-font-bundle.bin   the shared fonts: this PC's own Arial, with button icons drawn by fonts/make_button_font.py
   title.nacp               the application record; only its version text is used
-  mii.romfs                the archive of Mii face parts, with nothing to see in it: Miis race without a head
+  mii.romfs                the archive of Mii face parts, drawn by make_mii_parts.py
 
 usage: make_system_files.py OUTDIR [--font FONT.ttf] [--version 4.0.0]
 The font file holds a copy of the PC's font: keep it on this PC. Chinese, Japanese and Korean text needs a --font that
-has those letters. Requires fontTools.
+has those letters. Requires fontTools and numpy.
 """
-import argparse, os, struct, subprocess, sys, zlib
+import argparse, os, struct, subprocess, sys
 from pathlib import Path
+from make_mii_parts import files as mii_parts
 
 SIZE, HEADER, MARK, KEY = 0x1100000, 0x100, 0x18029A7F, 0x49621806  # mark and key of a shared font in memory
 FONTS = (os.environ.get('WINDIR', '') + '/Fonts/arial.ttf', '/System/Library/Fonts/Supplemental/Arial.ttf',
@@ -29,26 +30,6 @@ def bundle(fonts):
         struct.pack_into('<II', header, 16 + 8 * i, at + 8, len(data))
         at = (at + 8 + len(data) + 3) & ~3
     return bytes(header + memory)
-
-
-def table(magic, parts, align, largest, entries, data=b''):
-    """A table of Mii parts: for each part its largest size and its alignment, then its entries, then their data."""
-    size = 12 + 8 * parts + len(entries) + len(data)
-    return struct.pack('<4sII', magic, 1, size) + struct.pack('<I', largest) * parts + struct.pack('<I', align) * parts + entries + data
-
-
-def no_textures(): return table(b'NFTR', 11, 0x200, 0x200, bytes(327 * 28))  # zeros: no such texture
-
-
-def no_shapes():
-    """The game takes every shape for present, so each is the same triangle without a size."""
-    corners, shapes, places = 4, 849, 9936  # the places say where hair and hats sit
-    mesh = bytes(8 * corners + 4 * corners + 4 * corners) + bytes(8)  # positions, normals, texture places; indices
-    packed = zlib.compress(mesh); start = 12 + 8 * 12 + shapes * 0x58 + places
-    entry = struct.pack('<4I', start, len(mesh), len(packed), 0x806)
-    entry += struct.pack('<5I5I', 0, 8 * corners, 12 * corners, 0, 0, 8 * corners, 4 * corners, 4 * corners, 0, 0)
-    entry += struct.pack('<2I6f', 16 * corners, 6, *[0.0] * 6)
-    return table(b'NFSR', 12, 4, 0x200, entry * shapes + bytes(places), packed.ljust(len(packed) + 3 & ~3, b'\0'))
 
 
 def romfs(files):
@@ -80,9 +61,7 @@ def main():
     if not 0 < len(text) < 16: ap.error('--version: 1 to 15 letters')
     nacp[0x3060:0x3060 + len(text)] = text
     (a.out / 'title.nacp').write_bytes(nacp)
-    faces = [(f'NXTexture{n}.dat', no_textures()) for n in ('LowLinear', 'LowSRGB', 'MidLinear', 'MidSRGB')]
-    faces += [(f'Shape{n}.dat', no_shapes()) for n in ('High', 'Mid')]
-    (a.out / 'mii.romfs').write_bytes(romfs(faces)); print('made native-font-bundle.bin, title.nacp and mii.romfs in', a.out)
+    (a.out / 'mii.romfs').write_bytes(romfs(mii_parts())); print('made native-font-bundle.bin, title.nacp and mii.romfs in', a.out)
 
 
 if __name__ == '__main__': main()

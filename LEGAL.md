@@ -75,8 +75,8 @@ and it is not a vehicle for playing games you do not own.
 `native/` holds the complete source of the native PC version and a script that
 builds it from a user's own decrypted ExeFS and RomFS. The translated program,
 the translated shaders and the executable exist only on that user's PC. The
-build uses no console system files: it makes its own fonts, version record and
-blank Mii parts. Known limits are listed in `native/README.md`.
+build uses no console system files: it makes its own fonts and version record and
+draws its own Mii parts. Known limits are listed in `native/README.md`.
 
 ## Contact
 

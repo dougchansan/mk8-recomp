@@ -141,7 +141,7 @@ class Build:
         self.step('generate', 'translate the game\'s program to C++ (several minutes)', self.generate, game, mod, recomp)
         self.step('shader-tools', 'download and build the shader translator', self.shader_tools, part('tools/game_shaders/'))
         self.step('shaders', 'translate the game\'s shaders (several minutes)', self.shaders, game, rom, part('tools/game_shaders/', 'tools/make_shaders', 'tools/maxwell/'))
-        self.step('system', 'make the fonts and the other system files', self.system, game, rom, a.font, a.mii_romfs, a.dlc, part('tools/make_system', 'tools/fonts/'))
+        self.step('system', 'make the fonts and the other system files', self.system, game, rom, a.font, a.mii_romfs, a.dlc, part('tools/make_system', 'tools/make_mii', 'tools/fonts/'))
         print('[game] compile (the first time takes long; 32 GB of memory or --jobs 4)', flush=True); self.game()
         run(sys.executable, 'tools/play.pyw', '--home', self.local / 'play', '--install', env={**os.environ, 'MK8_NATIVE_LOCAL': str(self.local)})
         print(f'\nReady. Start it with:\n  python "{HERE / "tools/play.pyw"}"' + ('' if self.local == HERE / 'local' else f' --home "{self.local / "play"}"'))
@@ -153,15 +153,15 @@ def main():
     ap.add_argument('--work', type=Path, default=HERE / 'local', help='where everything is built (about 15 GB; default: local/)')
     ap.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 2) * 3 // 4), help='how much runs at once')
     ap.add_argument('--font', type=Path, help='a font (.ttf) for the few texts the game draws with a system font; default: Arial')
-    ap.add_argument('--mii-romfs', type=Path, help='your own RomFS image of the Mii face parts; without it Miis have no head')
+    ap.add_argument('--mii-romfs', type=Path, help='your own RomFS image of the Mii face parts; without it Miis get heads drawn by this project')
     ap.add_argument('--dlc', type=Path, help='a folder with the RomFS images of your add-on content, each named TITLEID.romfs')
     ap.add_argument('--tests', action='store_true', help='build the unit tests too (then: ctest --test-dir local/build)')
     a = ap.parse_args()
     if os.name != 'nt': ap.error('this script is for Windows; README.md says what to change for Linux and macOS')
     if sys.version_info < (3, 12): ap.error('Python 3.12 or newer is needed')
-    for m in ('capstone', 'fontTools'):
+    for m in ('capstone', 'fontTools', 'numpy'):
         try: __import__(m)
-        except ImportError: ap.error('first: python -m pip install capstone fonttools')
+        except ImportError: ap.error('first: python -m pip install capstone fonttools numpy')
     a.exefs = a.exefs.resolve(); a.romfs = a.romfs.resolve()
     for n in ('main', 'sdk', 'subsdk0', 'main.npdm'):
         if not (a.exefs / n).is_file(): ap.error(f'{a.exefs} has no {n}')

@@ -3109,7 +3109,8 @@ def main():
             'setters_before_setkind': True,
             'setters': [
                 {'main_offset': '0x420188', 'record_offset': '0x21c', 'role': 'character',
-                 'source': 'mk8_extra_selection[1][k], else [0][k]', 'w2': 0, 'w3': 0},
+                 'source': 'mk8_extra_selection[0][k], else (empty or locked) [1][k]',
+                 'w2_w3': 'the suit colour and size of the seat for a Mii (0x1D), else 0'},
                 {'main_offset': '0x420954', 'record_offset': '0x210', 'role': 'body',
                  'source': 'mk8_extra_selection[2][k]'},
                 {'main_offset': '0x420a1c', 'record_offset': '0x214', 'role': 'tire',

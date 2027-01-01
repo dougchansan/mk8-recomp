@@ -462,7 +462,7 @@ the sidecar `scene+0xA28+8*(i-4)`): 0 absent (`i >= N`), 1 inactive (`R <= i < N
 `[page+0x120]` is <= 2 or >= 8 (`0x4BA3E4/0x4BA570`, aux reset), 7 when the aux counter reaches 10
 (`0x4BA38C/0x4BA52C`); 4 returns to 1 when `0x14A704` holds. Owner arrays (4 x u32 each):
 `+0x1FB4` selected cell/character id (hover and confirm write it, `0x4BBBAC`; any of the 0x1D Mii /
-0x34 Random cells is allowed here), `+0x1FC4` last valid character id (< 0x2C, not 0x1D/0x34),
+0x34 Random cells is allowed here), `+0x1FC4` last valid character id (0x2C..0x33 are never written: do not use it as the pick),
 `+0x1FD4` kart body, `+0x1FE4` tires, `+0x1FF4` glider (`0x4C1A90` kinds 0/1/2; `0x4B6348` resets an
 invalid value to 0, or 0xE for some vehicle classes, and tires/glider to 0). The scene init
 (`0x4B7338`, first loop) resets an unavailable array-0 value to 0.
@@ -613,7 +613,7 @@ telemetry), both linked after everything else so that no existing stub moves. Ev
   setters for the record first, then tail-branches to the native SetKind (so its recount already sees
   kind 0 with all ids set). Setter to record offset to sidecar row (from the parts scene `0x4C1BF0`,
   `0x4C1CA4`, `0x4C1D58` and the shimmed stores that follow them): `0x420188` `+0x21C` character
-  (`mk8_extra_selection[1]`, else `[0]`; `w2 = w3 = 0`), `0x420954` `+0x210` body (`[2]`), `0x420A1C`
+  (`mk8_extra_selection[0]`, else, when empty or a locked racer, `[1]`; `w2 = w3 = 0`, a Mii keeps the seat's), `0x420954` `+0x210` body (`[2]`), `0x420A1C`
   `+0x214` tire (`[3]`), `0x420AE4` `+0x218` glider (`[4]`). It skips (counted) when an id is still
   `0xFFFFFFFF`, the record is -1 or the scene class differs.
 - **F4/F5 (static)**: record p >= 4 then has kind 0 (SetKind), ids set (F3), `[rec+0x200]` = local p (the

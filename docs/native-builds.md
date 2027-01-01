@@ -1,7 +1,8 @@
 # Native development builds
 
-There is no native MK8D binary or download. Native runtime 0.1.1
-(`native-runtime-v0.1.1`) is a source-only tag of the recipe in
+There is no native MK8D binary or download. The current version is the complete
+source in [`native/`](../native/README.md), which users build from their own
+dump. The older native runtime 0.1.1 (`native-runtime-v0.1.1`) is a source-only tag of the recipe in
 `integrations/belmante-runtime`; users build it from their own dump. All five native-foundations
 prereleases, their download assets and their tags have been removed at the project
 owner's request. Do not publish another interim foundations checkpoint.

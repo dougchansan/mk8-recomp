@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "native_audio_sdk_layout.h"
+#include <array>
+#include <iostream>
+int main(){unsigned checks=0;auto check=[&](bool ok){++checks;if(!ok)throw std::runtime_error("audio layout assertion");};check(nx::sdk53_audio_u32_getter_offset(0xb9400000u|((0x238u/4)<<10),0xd65f03c0)==0x238);check(nx::sdk53_audio_system_offset(0x91000013u|(0x60u<<10))==0x60);bool bad=false;try{nx::sdk53_audio_u32_getter_offset(0xf9400000,0xd65f03c0);}catch(const std::invalid_argument&){bad=true;}check(bad);std::array<uint8_t,0x130> bytes{};uint32_t magic=0xcafebabe;uint16_t size=0x130,id=15;std::memcpy(bytes.data(),&magic,4);std::memcpy(bytes.data()+4,&size,2);std::memcpy(bytes.data()+6,&id,2);bytes[0x10]=1;auto command=nx::sdk53_audio_command(bytes);check(command.size==0x130&&command.id==15&&command.enabled);bytes[4]=0;bytes[5]=0;bad=false;try{nx::sdk53_audio_command(bytes);}catch(const std::invalid_argument&){bad=true;}check(bad);std::cout<<"audio layout checks="<<checks<<" PASS\n";}

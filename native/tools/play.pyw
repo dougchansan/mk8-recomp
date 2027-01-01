@@ -120,6 +120,7 @@ def window(home):
     root.report_callback_exception = lambda *e: messagebox.showerror(TITLE, ''.join(traceback.format_exception(*e))[-1500:])
     root.resizable(False, False)
     seats = Seats(); timer = []  # the one pending call of watch
+    maker = []  # the open Mii maker
     try: pads = Pads(home.dir / 'SDL3.dll'); pads.start()
     except (OSError, AttributeError): pads = None  # the game still finds them by itself
     s = home.load(); players = tk.IntVar(value=s['players']); full = tk.BooleanVar(value=s['fullscreen'])
@@ -141,9 +142,10 @@ def window(home):
     ttk.Combobox(line, textvariable=size, values=list(SIZES.values()), state='readonly', width=20).grid(row=0, column=1, padx=(0, 12))
     ttk.Checkbutton(line, text='Sharper when the screen has more pixels (FSR)', variable=sharpen).grid(row=0, column=2)
     ttk.Label(box, text=KEYS, justify='left', foreground='#555').grid(sticky='w', pady=(12, 12))
-    buttons = ttk.Frame(box); buttons.grid(sticky='ew'); buttons.columnconfigure(0, weight=1)
+    buttons = ttk.Frame(box); buttons.grid(sticky='ew'); buttons.columnconfigure(1, weight=1)
     ttk.Button(buttons, text='Use another save...', command=lambda: bring()).grid(row=0, column=0, sticky='w')
-    go = ttk.Button(buttons, text='Play', command=lambda: play()); go.grid(row=0, column=1, ipadx=24, ipady=4)
+    ttk.Button(buttons, text='Miis...', command=lambda: miis()).grid(row=0, column=1, sticky='w', padx=8)
+    go = ttk.Button(buttons, text='Play', command=lambda: play()); go.grid(row=0, column=2, ipadx=24, ipady=4)
 
     def watch(once=False):
         found = pads.read() if pads else []
@@ -159,7 +161,19 @@ def window(home):
         except (OSError, ValueError) as e: return messagebox.showerror(TITLE, str(e))
         messagebox.showinfo(TITLE, 'The game will use this save. The one before is in play\\save-backups.')
 
+    def miis():
+        try: from mii_maker import Maker
+        except ImportError as e: return messagebox.showerror(TITLE, f'The Mii maker needs {e.name}: python -m pip install numpy')
+        if maker and maker[0].root.winfo_exists(): top = maker[0].root; top.deiconify(); top.lift(); return top.focus_force()
+        top = tk.Toplevel(root)
+        try: made = Maker(top, home.rt / 'user/mii.bin', environment(home.rt, home.dir / 'native.log', 1)['NX_MII_ROMFS_IMAGE'], game_running)
+        except (OSError, ValueError) as e: top.destroy(); return messagebox.showerror(TITLE, f'The Mii maker could not open: {e}')
+        maker[:] = [made]
+
     def play():
+        if maker and maker[0].root.winfo_exists():
+            maker[0].close()  # asks about changes that are not saved
+            if maker[0].root.winfo_exists(): return
         if game_running(): return messagebox.showinfo(TITLE, 'The game is already running.')
         root.after_cancel(timer.pop()); order = list(seats.paths)
         if pads: pads.stop()

@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "nvn/sdk53_texture_descriptor.h"
+#include <array>
+#include <iostream>
+int main(){try{unsigned n=0;auto check=[&](bool b){++n;if(!b)throw std::runtime_error("texture descriptor assertion");};std::array<uint8_t,0x80>a{},b{};check(nx::nvn::sdk53_texture_descriptors_equal(a,b));b[0]=1;check(nx::nvn::sdk53_texture_descriptors_equal(a,b));b[8]=1;check(!nx::nvn::sdk53_texture_descriptors_equal(a,b));b[8]=0;b[0x40]=1;check(!nx::nvn::sdk53_texture_descriptors_equal(a,b));b[0x40]=0;b[0x54]=0xfc;check(nx::nvn::sdk53_texture_descriptors_equal(a,b));b[0x54]=1;check(!nx::nvn::sdk53_texture_descriptors_equal(a,b));b[0x54]=0;b[0x60]=1;check(nx::nvn::sdk53_texture_descriptors_equal(a,b));bool bad=false;try{nx::nvn::sdk53_texture_descriptors_equal(std::span<const uint8_t>(a).first(0x54),b);}catch(const std::invalid_argument&){bad=true;}check(bad);std::cout<<"sdk53_texture_descriptor checks="<<n<<" PASS\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

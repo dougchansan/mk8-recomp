@@ -1,0 +1,18 @@
+{
+  "source": "existing suyu source; native-only adaptation",
+  "source_files_sha256": {
+    "mii_types.h": "591a8f8b06bc0a0b6353fa4a846cad9d1ef9865e8a5847a33f4f6fc9423feb6a",
+    "types\\core_data.h": "7fc230d4d88e2007e29d42c482244332297c5d00e9e74ba037669b3a08a8fdc1",
+    "types\\core_data.cpp": "2686da1261a743d40bedd05393e6f40ef7dc732cd8aa962514cecbe4376d353b",
+    "types\\char_info.h": "84deffa68fd555fdbbfbb6eeec2201916c35334c03f1e9effab820a44276aa75",
+    "types\\char_info.cpp": "d218e77b217d2d3f4c0766b600a0bf7b93dcef1875db232ab6c5381a1c8f7b36",
+    "types\\raw_data.h": "12a98dc406f6c873eaf503f940ccd51cd5d832739702a526766328484ec69f72",
+    "types\\raw_data.cpp": "9b3cef004a9fce68d0620851a50d6e45b6caa8a631a2e7dac6440ca9d2e77552"
+  },
+  "changes": [
+    "std-only types and random source",
+    "preserve packed field widths and 88-byte CharInfo wire layout",
+    "table count selection excludes the out-of-range count index",
+    "CharInfo validation uses the declared eye-rotation maximum and rejects eyebrow coordinates below3"
+  ]
+}

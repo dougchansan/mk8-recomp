@@ -1,4 +1,4 @@
-# MK8D Local Multiplayer 1.1.4
+# MK8D Local Multiplayer 1.1.5
 
 Two to eight local players in one race of Mario Kart 8 Deluxe, on one screen: 2–4 players use the game's own layouts; 5–6 players a 3×2 grid and 7–8 players a 4×2 grid, as on Nintendo Switch 2. With five or seven players, the spare cell shows a rotating race camera.
 
@@ -37,6 +37,17 @@ Choose **Multiplayer** on the main menu and pick 2P–8P. When the controller wi
 - Only update 4.0.0 of the Switch 1 game.
 - The award ceremony keeps the game's single podium camera.
 - 5–8 players is local split-screen only. Online Play, Wireless Play and LAN Play keep the game's own limit of one or two players per console. LAN Play still unlocks (L + R + left stick on the main menu) and behaves as it does without the mod; no LAN race between two machines was played in testing.
+
+## Changes in 1.1.5
+
+For players 5–8 on the character screen:
+
+- L or ZL no longer stops the game.
+- On the Mii tile, L and R (or ZL and ZR) go through your Miis; A confirms. The choice is kept for the next race, until the game is closed. Players 1–4 use the list as before.
+
+Tested with scripted input in the native PC version only: two races with 8 players, all of players 5–8 on a Mii of their own; two with 6 players, with players 5 and 6 on theirs in the second; all kept their Mii in the race and on the next visit; and one race with 4 players. Not tested in suyu or on a real Switch, and not with real controllers.
+
+Known flaw: players 5–8 cannot open the Mii list itself, nor choose a colour of Yoshi, Shy Guy and the like.
 
 ## Changes in 1.1.4
 

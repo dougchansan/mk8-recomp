@@ -394,6 +394,8 @@ HOOKS = {
     0xD4F14:('mk8_v3_mii_seat',True),
     0xD51E8:('mk8_v3_mii_seat',True),
     0xD5310:('mk8_v3_mii_seat',True),
+    # V3-preview-pad (runtime/v3_preview_pad.c): the menu's preview karts of players 5..8 read no pad.
+    0x179770:('mk8_v3_preview_pad',True),
     # End-of-GP at 5..8 humans (runtime/v3_gp_end.S, V3-GP-end; re-pointed from runtime/v3_voice_guard.S). The RecorderVoice
     # playback entry (B record): 1..4 humans run natively; 5..8 skip a frame whose event count exceeds the recorder's capacity.
     0x3A8484:('mk8_hook_v3ge_voice',False),

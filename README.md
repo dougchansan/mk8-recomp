@@ -28,7 +28,7 @@ The mod is a patch file plus a small module compiled from this project's own C. 
 
 **Requirements**
 - Mario Kart 8 Deluxe, update **4.0.0**. The patch checks main build ID `2C336A9BCF79C3040CE506CDD391B578` and does nothing on other versions.
-- suyu from [`dougchansan/suyu-v0.0.4`][fork] (`mk8-recomp` branch, v0.0.12 line). This is the only emulator tested.
+- suyu from [`suyu-emu/suyu-main`][fork] (`mk8-recomp` branch, v0.0.12 line). This is the only emulator tested.
 - Memory layout set to 8 GB.
 - One controller per player.
 
@@ -144,7 +144,7 @@ third_party/   the suyu submodule, pinned to a commit on our fork
 
 ## The emulator
 
-`third_party/suyu` is a submodule of [`dougchansan/suyu-v0.0.4`][fork], branch `mk8-recomp`, pinned to an exact commit. suyu was archived upstream, so the fork continues it: the base is `suyu-emu/suyu-v0.0.4` at `d1d09321d7ab84252291e05b3efbc8a8dfa57481`, GPL-3.0-or-later. See [`PROVENANCE.md`][prov] in the fork for the base, the licensing and the significant changes:
+`third_party/suyu` is a submodule of [`suyu-emu/suyu-main`][fork], branch `mk8-recomp`, pinned to an exact commit. suyu was archived upstream, so the fork continues it: the base is `suyu-emu/suyu-v0.0.4` at `d1d09321d7ab84252291e05b3efbc8a8dfa57481`, GPL-3.0-or-later. See [`PROVENANCE.md`][prov] in the fork for the base, the licensing and the significant changes:
 
 ```
 git -C third_party/suyu diff d1d09321d7ab84252291e05b3efbc8a8dfa57481..mk8-recomp
@@ -161,7 +161,7 @@ GPL-3.0-or-later, matching upstream.
 Software this work builds on, studies or compares against. Each keeps its own licence; versions are the ones recorded in this repository or its build inputs.
 
 1. **SuperMarioWonderRecomp**, BelmanteGu (Projeto Belmante). <https://github.com/BelmanteGu/SuperMarioWonderRecomp>, MIT. The native runtime and AArch64-to-C++ recompiler that the [Belmante integration](integrations/belmante-runtime/README.md) adapts, pinned at `010ed7a596a621c15d3a8dfa5795ca8c3668b066` (`UPSTREAM.json`, `LICENSE.upstream`). Its repository is no longer online; `native/` carries the complete adapted source under its licence.
-2. **suyu v0.0.4**, suyu-emu, base commit `d1d09321d7ab84252291e05b3efbc8a8dfa57481`, continued as [`dougchansan/suyu-v0.0.4`][fork], GPL-3.0-or-later (with GPL-2.0-or-later files inherited from yuzu; see its [`PROVENANCE.md`][prov]). The emulator host of the static-recompiler track and the multiplayer mod, the reference for Switch GPU behaviour, and the side-by-side reference for native visual checks.
+2. **suyu v0.0.4**, suyu-emu, base commit `d1d09321d7ab84252291e05b3efbc8a8dfa57481`, continued as [`suyu-emu/suyu-main`][fork], GPL-3.0-or-later (with GPL-2.0-or-later files inherited from yuzu; see its [`PROVENANCE.md`][prov]). The emulator host of the static-recompiler track and the multiplayer mod, the reference for Switch GPU behaviour, and the side-by-side reference for native visual checks.
 3. **Eden** <https://git.eden-emu.dev/eden-emu/eden> and **yuzu**, the emulators the current suyu line descends from. Its `shader_recompiler` (Maxwell to SPIR-V) is used offline to translate MK8D's shaders.
 4. **sirit**, the SPIR-V emitter used by that translator: Eden's fork <https://github.com/eden-emulator/sirit> (from ReinUsesLisp's original sirit). Its v1.0.5 source carries GPL-3.0 and AGPL-3.0 licence texts.
 5. **Ryujinx shader translator** (`Ryujinx.Graphics.Shader`, MIT), as maintained by Ryubing <https://codeberg.org/Software_arch/Ryubing> (upstream build input `a82350bb77`). It is used by upstream's offline SPIR-V harness with upstream's patches; MK8D's shader cache comes from item 3.

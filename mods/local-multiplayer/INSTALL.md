@@ -7,7 +7,7 @@ This project is published as source only. You build the two mod files yourself f
 ## Requirements
 
 - **Game:** Mario Kart 8 Deluxe for Nintendo Switch, **update 4.0.0**. The patch matches only main build ID `2C336A9BCF79C3040CE506CDD391B578` and does nothing on any other version.
-- **Emulator:** tested with suyu from [`dougchansan/suyu-v0.0.4`](https://github.com/dougchansan/suyu-v0.0.4) (`mk8-recomp` branch, v0.0.12 line) on Windows, and with a Linux build of the same fork (v14.1.0) on Ubuntu 24.04 with an NVIDIA RTX 3090. Other emulators and versions have not been tested.
+- **Emulator:** tested with suyu from [`suyu-emu/suyu-main`](https://github.com/suyu-emu/suyu-main) (`mk8-recomp` branch, v0.0.12 line) on Windows, and with a Linux build of the same fork (v14.1.0) on Ubuntu 24.04 with an NVIDIA RTX 3090. Other emulators and versions have not been tested.
 - **Memory layout:** 8 GB (System → Memory layout). This is the tested setting.
 - **Controllers:** one per player. Configure players 1..N in the emulator's input settings.
 

@@ -111,7 +111,7 @@ Lower lower_player(uint64_t page) {
 // Pictures as wide as the view (veils, bars, blurred copies of the screen, lines between views) become as wide as the
 // wider view. By their scale, as a copy of the screen is made in the size of its pane; those that hold others by their
 // size, so that what they hold keeps its shape. The upright lines move out, and so does what a race shows near the sides of
-// a player's view (coins and lap, place, items): as far from the edge as in a 16:9 view.
+// a player's view (coins and lap, place, items, timers, scores of a battle): as far from the edge as in a 16:9 view.
 struct Pane { uint64_t at; uint32_t field; float base, set, half = 0; };  // half: moved out in a layout this wide each way
 struct Panes { uint32_t since = 0, seen = 0, walked = 0; std::vector<Pane> list; };
 std::mutex g_lock;
@@ -122,17 +122,20 @@ bool named(uint64_t pane, const char* start) {
         if (ld<char>(pane + g_name + i) != start[i]) return false;
     return true;
 }
-bool at_side(uint64_t pane, float place, float half) {
+bool at_side(uint64_t pane, uint64_t parent, float place, float half) {
     static const bool off = std::getenv("NX_WIDE_HUD") && *std::getenv("NX_WIDE_HUD") == '0';
-    if (off || std::fabs(place) < half * 0.55f) return false;
+    if (off || !near_side(place, half)) return false;
     // The L_ ones are placed themselves with one player and hang in an N_ one with more, and the map is in the middle then.
     for (const char* n : {"N_LapCoinPos_00", "N_RankPos_00", "N_ItemBoxPos_00", "N_BtScore_MlTeamPos_00", "L_LapCoin_00", "L_Rank_00", "L_TVMap",
-                          "L_BtCoinCount_00", "L_BtKeidoroCoin_00", "L_BtScore_00"})
+                          "L_BtCoinCount_00", "L_BtKeidoroCoin_00", "L_BtScore_00", "L_BtTimer_Ml", "L_BtTeamScore_00", "L_BtKeidoroWantedPos00",
+                          "L_ShineScore_00", "L_TimerLap_00"})
         if (named(pane, n)) return true;
-    return false;
+    // The timer of time trials. What holds it holds the time of a finished lap too, put back to the middle (L_TimerLap_00): moved
+    // back as far, that one stays there.
+    return parent && named(parent, "L_Timer_00") && named(pane, "N_All_00");
 }
 struct Walk { std::vector<Pane>& to; const std::vector<Pane> known; float middle, width; int left = 20000; float half = 0; };  // the pause page has thousands
-void walk(Walk& w, uint64_t pane, float x, float scale, float zoom, int depth) {
+void walk(Walk& w, uint64_t pane, float x, float scale, float zoom, int depth, uint64_t parent = 0) {
     if (!pane || depth > 16 || w.left-- <= 0) return;
     // What the game gave it, also where an earlier look has changed it.
     auto game = [&](uint32_t field) {
@@ -154,13 +157,13 @@ void walk(Walk& w, uint64_t pane, float x, float scale, float zoom, int depth) {
     if (depth > 1) zoom *= own;  // not the scale that fits a whole layout into its view
     if (named(pane, "P_Partition_y")) {
         if (place != 0) keep(0x30);
-    } else if (at_side(pane, place, w.half)) {
+    } else if (at_side(pane, parent, place, w.half)) {
         keep(0x30, w.half);
     } else if ((named(pane, "P_") || named(pane, "W_")) && fills_view(x - w.middle, game(0x50) * scale, zoom, w.width)) {
         keep(holds || named(pane, "W_") ? 0x50 : 0x48);
     }
     int n = 0;
-    for (uint64_t node = ld<uint64_t>(head); node && node != head && n < 400; node = ld<uint64_t>(node), n++) walk(w, node - 8, x, scale, zoom, depth + 1);
+    for (uint64_t node = ld<uint64_t>(head); node && node != head && n < 400; node = ld<uint64_t>(node), n++) walk(w, node - 8, x, scale, zoom, depth + 1, pane);
 }
 void widen_panes(uint64_t page, const Lower& lower) {
     const uint64_t layout = ld<uint64_t>(page + 0x28), root = layout ? ld<uint64_t>(layout + 0x18) : 0;

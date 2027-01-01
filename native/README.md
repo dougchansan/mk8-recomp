@@ -35,7 +35,7 @@ Options: `--jobs N` (how much runs at once), `--work FOLDER` (build somewhere el
 python tools/play.pyw
 ```
 
-The window sets the number of players, full screen, frame rate (60, 120 or 240), picture size, sharpening and ultrawide, and shows which controller belongs to which player. On an ultrawide screen the race display moves out to the edges.
+The window sets the number of players, full screen, frame rate (60, 120 or 240), picture size, sharpening and ultrawide, and shows which controller belongs to which player. On an ultrawide screen the display of races, time trials and battles moves out to the edges. What several players share, such as the map and the battle timer, stays between their views.
 
 Your save is `local/play/runtime/user/save/userdata.dat`. The last ten are kept in `local/play/save-backups`, and the window can bring in a save of yours. A new save starts with one standard Mii, because the game insists on having one.
 
@@ -48,9 +48,8 @@ Your save is `local/play/runtime/user/save/userdata.dat`. The last ten are kept 
 - Miis do not look exactly as on a console: the face parts belong to the console, not to the game, so `tools/make_mii_parts.py` draws a simpler set of its own. With `--mii-romfs` your own set is used instead.
 - The few texts drawn with a system font use Arial. For Chinese, Japanese or Korean give a font that has them with `--font`.
 - The first races stutter while the graphics driver compiles; later ones do not.
-- In a 3-player test one kart was still drawn black at the edge of a view.
-- The time-trial timer and the battle display stay in the middle on ultrawide screens.
-- Players 5-8 cannot open the Mii list.
+- In a 3-player test one kart was still drawn black at the edge of a view. One way this could happen is closed since, but not shown to be that one.
+- Players 5-8 cannot open the Mii list: on the Mii tile they go through the Miis with L and R, and A confirms. They cannot choose a colour of Yoshi, Shy Guy and the like.
 - It was tested with scripted input; eight real controllers were not tested.
 - `build.py` is for Windows. The runtime has Linux and macOS code, but this version was not built there.
 

@@ -40,8 +40,12 @@ inline bool fills_view(float middle, float width, float scale, float view) {
     return std::fabs(width) >= view - 1.5f && std::fabs(middle) < 8 && std::fabs(scale) < 1.5f;
 }
 
-// The place (0: the middle) of something near a side, in a layout `half` wide each way that shows k times more: as far from the edge as before.
-inline float moved_out(float place, float half, float k) { return place + std::copysign(half * (k - 1), place); }
+// Is a place (0: the middle) in a layout `half` wide each way near one of its sides?
+inline bool near_side(float place, float half) { return std::fabs(place) >= half * 0.55f; }
+
+// Where that place comes to when the layout shows k times more: near a side as far from the edge as before, else where it was. The
+// battle timer starts near a side and is put between the views after that.
+inline float moved_out(float place, float half, float k) { return near_side(place, half) ? place + std::copysign(half * (k - 1), place) : place; }
 
 float factor();                                   // k now; 1: off, or not wider than 16:9
 void shown_in(uint32_t width, uint32_t height, bool between);  // the present: size of the window's picture; an in-between one

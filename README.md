@@ -2,7 +2,7 @@
 
 Mario Kart 8 Deluxe on PC, three ways:
 
-- **Local multiplayer for 2–8 players** in one race, on one screen. This is a mod for the Switch game, played in the suyu emulator. Version 1.1.4 is the current source.
+- **Local multiplayer for 2–8 players** in one race, on one screen. This is a mod for the Switch game, played in the suyu emulator. Version 1.1.5 is the current source.
 - **A static recompiler inside suyu.** It translates the game's AArch64 code to native x86-64 ahead of time. It reached 56–60 FPS in September 2026, and its releases live in the suyu fork.
 - **A standalone native runtime**: recompiled CPU code with native graphics, audio, input and storage, without the emulator. The complete source is in [`native/`](native/README.md): one script builds it from your own copy of the game. There is no download.
 
@@ -12,10 +12,10 @@ This repository is `dougchansan/mk8-recomp`.
 
 | Track | State | Details |
 |---|---|---|
-| Local multiplayer mod | **1.1.4**: 2–8 players tested in suyu | [below](#local-multiplayer-28-players) |
+| Local multiplayer mod | **1.1.5**: 2–8 players; 1.1.4 is the last one tested in suyu | [below](#local-multiplayer-28-players) |
 | Static recompiler in suyu | v0.0.11 (September 2026); no longer developed here | [below](#static-recompiler-in-suyu-historical) |
-| Native PC version | **0.2.2** source: build it from your own game, 1–8 players, a Mii maker, up to 240 FPS, ultrawide | [native/](native/README.md) |
-| Older native recipe | **0.1.1**, replaced by 0.2.2 on Windows; still the tested one for Linux and macOS | [below](#older-native-recipe-011) |
+| Native PC version | **0.2.3** source: build it from your own game, 1–8 players, a Mii maker, up to 240 FPS, ultrawide | [native/](native/README.md) |
+| Older native recipe | **0.1.1**, replaced by 0.2.3 on Windows; still the tested one for Linux and macOS | [below](#older-native-recipe-011) |
 
 ## Local multiplayer (2–8 players)
 
@@ -47,6 +47,8 @@ Build: see [`BUILD.md`](mods/local-multiplayer/BUILD.md) (LLVM, Python 3.12 and 
 - 5–8 players is local split-screen only. Online, Wireless and LAN Play keep the game's own limit of one or two players per console. LAN Play behaves as it does without the mod; no LAN race between two machines was played.
 - The award ceremony keeps the game's single podium camera.
 - Linux was tested on one machine (RTX 3090) at 4–8 players; at 8 players races ran at about 27–42 FPS. macOS hosts are not tested.
+
+**1.1.5 changes:** players 5–8 choose their Mii with L and R on the Mii tile, and L no longer stops the game on the character screen.
 
 **1.1.4 changes:** players 5–8 race as the racer they pick. Before, picking one of the last eight Booster Course Pass racers gave them the racer their cursor had passed before. Their preview also shows their Mii as soon as they move to it.
 

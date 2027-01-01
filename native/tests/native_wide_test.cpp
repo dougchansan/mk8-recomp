@@ -34,6 +34,9 @@ int main() {
     check(wide::fills_view(0, 1280, 1, 1280) && wide::fills_view(0, 1440, 1, 1280) && wide::fills_view(0, -1280, -1, 1280), "a veil, a bar, a mirrored one");
     check(!wide::fills_view(0, 2484, 3.6f, 1280) && !wide::fills_view(0, 1100, 1, 1280) && !wide::fills_view(-640, 1280, 1, 1280), "a signal, a window, aside");
     check(wide::moved_out(-235, 320, 2) == -555 && wide::moved_out(235, 320, 2) == 555, "85 from the edge of a view twice as wide");
+    check(wide::moved_out(494, 640, 2) + wide::moved_out(-494, 640, 2) == 0, "the time of a lap, held by the timer, stays in the middle");
+    check(wide::moved_out(0, 640, 2) == 0 && wide::moved_out(-169, 640, 2) == -169, "what is not near a side stays");
+    check(wide::near_side(-235, 320) && wide::near_side(424, 640) && !wide::near_side(0, 640), "near a side");
     check(wide::moved_out(-235, 320, 1) == -235, "16:9: where the game has it");
     struct Case { uint32_t w, h; };
     for (const Case& c : {Case{5120, 1440}, Case{3440, 1440}, Case{2560, 1080}, Case{1920, 1080}, Case{1600, 1200}}) {

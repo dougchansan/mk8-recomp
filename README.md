@@ -172,8 +172,8 @@ Software this work builds on, studies or compares against. Each keeps its own li
 
 Nintendo, Nintendo Switch and Mario Kart are trademarks of Nintendo. This project is not affiliated with or endorsed by Nintendo. As upstream states, the NVN API is reverse engineered from binaries; no leaked NVN headers are used.
 
-[fork]: https://github.com/dougchansan/suyu-v0.0.4/tree/mk8-recomp
-[fork-releases]: https://github.com/dougchansan/suyu-v0.0.4/releases
-[prov]: https://github.com/dougchansan/suyu-v0.0.4/blob/mk8-recomp/PROVENANCE.md
+[fork]: https://github.com/suyu-emu/suyu-main/tree/mk8-recomp
+[fork-releases]: https://github.com/suyu-emu/suyu-main/releases
+[prov]: https://github.com/suyu-emu/suyu-main/blob/mk8-recomp/PROVENANCE.md
 [dyn]: https://github.com/dougchansan/dynarmic/tree/mk8-recomp
-[v0011]: https://github.com/dougchansan/suyu-v0.0.4/blob/v0.0.11/docs/releases/v0.0.11.md
+[v0011]: https://github.com/suyu-emu/suyu-main/blob/v0.0.11/docs/releases/v0.0.11.md

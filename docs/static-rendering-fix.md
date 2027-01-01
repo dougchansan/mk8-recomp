@@ -13,7 +13,7 @@ when loading an S-register pair. Default GNU module build flags now retain
 ## Upgrade existing static modules
 
 1. Update this checkout and its pinned submodules, or install the fixed emulator
-   release from [the release page](https://github.com/dougchansan/suyu-v0.0.4/releases).
+   release from [the release page](https://github.com/suyu-emu/suyu-main/releases).
 2. If building from source, rebuild the emulator **before exporting**. The
    emitter is compiled into it; changing the header alone does not update exports.
 3. Re-export every module from your existing local dump with that emulator.

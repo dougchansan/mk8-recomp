@@ -4,7 +4,7 @@ Mario Kart 8 Deluxe on PC, three ways:
 
 - **Local multiplayer for 2–8 players** in one race, on one screen. This is a mod for the Switch game, played in the suyu emulator. Version 1.1.4 is the current source.
 - **A static recompiler inside suyu.** It translates the game's AArch64 code to native x86-64 ahead of time. It reached 56–60 FPS in September 2026, and its releases live in the suyu fork.
-- **A standalone native runtime**: recompiled CPU code with native graphics, audio, input and storage, without the emulator. Native runtime 0.1.1 is a source-only recipe: you build the game from your own dump. It is still in development and has no download.
+- **A standalone native runtime**: recompiled CPU code with native graphics, audio, input and storage, without the emulator. The complete source is in [`native/`](native/README.md): one script builds it from your own copy of the game. There is no download.
 
 This repository is `dougchansan/mk8-recomp`.
 
@@ -14,7 +14,8 @@ This repository is `dougchansan/mk8-recomp`.
 |---|---|---|
 | Local multiplayer mod | **1.1.4**: 2–8 players tested in suyu | [below](#local-multiplayer-28-players) |
 | Static recompiler in suyu | v0.0.11 (September 2026); no longer developed here | [below](#static-recompiler-in-suyu-historical) |
-| Native runtime | **0.1.1** source recipe: single-player Grand Prix races at about 60 FPS on a discrete AMD GPU and finish on an integrated one; 5–8 players far from full speed | [below](#native-runtime-in-development) |
+| Native PC version | **0.2.0** source: build it from your own game, 1–8 players, up to 240 FPS, ultrawide | [native/](native/README.md) |
+| Older native recipe | **0.1.1**, replaced by 0.2.0 on Windows; still the tested one for Linux and macOS | [below](#older-native-recipe-011) |
 
 ## Local multiplayer (2–8 players)
 
@@ -59,7 +60,11 @@ Build: see [`BUILD.md`](mods/local-multiplayer/BUILD.md) (LLVM, Python 3.12 and 
 
 The full test record is in [multiplayer acceptance](docs/multiplayer-acceptance.md).
 
-## Native runtime (in development)
+## Native PC version
+
+The folder [`native/`](native/README.md) has everything to build Mario Kart 8 Deluxe as a Windows program from your own decrypted dump of update 4.0.0. The script translates the game's program and shaders on your PC and compiles them with our runtime. It includes the 2–8 player mod, the black-kart fix for split screen, a race display that moves to the edges of ultrawide screens, and 120 and 240 FPS modes. Nothing from the game is in the repository. Needs, steps and known problems are in its [README](native/README.md).
+
+## Older native recipe (0.1.1)
 
 The [Belmante runtime integration](integrations/belmante-runtime/README.md) connects statically recompiled CPU code to native Vulkan graphics, audio, input and storage.
 - **Single player:** it completes the Mushroom Cup, including underwater and anti-gravity driving. Measured normal-speed runs average 59.50–59.96 FPS across those courses.
@@ -122,15 +127,16 @@ Our own code, build tooling and documentation. No game data, no Nintendo code, n
 
 ```
 docs/          architecture, measurements, policy
-integrations/  the native runtime integration
+integrations/  the older native recipe (0.1.1)
 mods/          the local multiplayer mod, source only
+native/        the native PC version, built from your own game
 scripts/       reproducible PowerShell/Python
 tests/         decoder tests and differential validation
 third_party/   the suyu submodule, pinned to a commit on our fork
 ```
 
 **Start here**
-1. [Native runtime integration](integrations/belmante-runtime/README.md)
+1. [Native PC version](native/README.md)
 2. [Native runtime progress](docs/native-runtime-progress.md)
 3. [Multiplayer acceptance](docs/multiplayer-acceptance.md)
 4. [Private development vs. public-source policy](docs/native-builds.md)
@@ -154,7 +160,7 @@ GPL-3.0-or-later, matching upstream.
 
 Software this work builds on, studies or compares against. Each keeps its own licence; versions are the ones recorded in this repository or its build inputs.
 
-1. **SuperMarioWonderRecomp**, BelmanteGu (Projeto Belmante). <https://github.com/BelmanteGu/SuperMarioWonderRecomp>, MIT. The native runtime and AArch64-to-C++ recompiler that the [Belmante integration](integrations/belmante-runtime/README.md) adapts, pinned at `010ed7a596a621c15d3a8dfa5795ca8c3668b066` (`UPSTREAM.json`, `LICENSE.upstream`).
+1. **SuperMarioWonderRecomp**, BelmanteGu (Projeto Belmante). <https://github.com/BelmanteGu/SuperMarioWonderRecomp>, MIT. The native runtime and AArch64-to-C++ recompiler that the [Belmante integration](integrations/belmante-runtime/README.md) adapts, pinned at `010ed7a596a621c15d3a8dfa5795ca8c3668b066` (`UPSTREAM.json`, `LICENSE.upstream`). Its repository is no longer online; `native/` carries the complete adapted source under its licence.
 2. **suyu v0.0.4**, suyu-emu, base commit `d1d09321d7ab84252291e05b3efbc8a8dfa57481`, continued as [`dougchansan/suyu-v0.0.4`][fork], GPL-3.0-or-later (with GPL-2.0-or-later files inherited from yuzu; see its [`PROVENANCE.md`][prov]). The emulator host of the static-recompiler track and the multiplayer mod, the reference for Switch GPU behaviour, and the side-by-side reference for native visual checks.
 3. **Eden** <https://git.eden-emu.dev/eden-emu/eden> and **yuzu**, the emulators the current suyu line descends from. Its `shader_recompiler` (Maxwell to SPIR-V) is used offline to translate MK8D's shaders.
 4. **sirit**, the SPIR-V emitter used by that translator: Eden's fork <https://github.com/eden-emulator/sirit> (from ReinUsesLisp's original sirit). Its v1.0.5 source carries GPL-3.0 and AGPL-3.0 licence texts.

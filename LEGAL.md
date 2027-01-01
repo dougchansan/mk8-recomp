@@ -46,7 +46,9 @@ The suyu-hosted keyed baseline/export workflow is retired. See the
 
 ## Licensing
 
-GPL-3.0-or-later, matching upstream. The emulator fork carries
+GPL-3.0-or-later, matching upstream. Files that came from other projects keep
+their own licence: most of `native/` is MIT (`native/LICENSE`), with the GPL
+parts marked in the files. The emulator fork carries
 [`PROVENANCE.md`](https://github.com/suyu-emu/suyu-main/blob/mk8-recomp/PROVENANCE.md),
 which records the base commit it descends from and enumerates the significant
 changes, as GPL-3 §5(a) requires. Complete corresponding source for everything
@@ -70,12 +72,11 @@ and it is not a vehicle for playing games you do not own.
 
 ## Scope, honestly stated
 
-The full native runtime is unfinished. The earlier suyu-hosted pipeline has
-verified strict-static CPU race runs without JIT fallback. The independent
-native CPU, service and Vulkan components are being integrated; their synthetic
-tests do not establish standalone native gameplay. Progress and current build
-limits are recorded in `docs/native-runtime-progress.md` and
-`docs/native-builds.md`.
+`native/` holds the complete source of the native PC version and a script that
+builds it from a user's own decrypted ExeFS and RomFS. The translated program,
+the translated shaders and the executable exist only on that user's PC. The
+build uses no console system files: it makes its own fonts, version record and
+blank Mii parts. Known limits are listed in `native/README.md`.
 
 ## Contact
 

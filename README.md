@@ -14,8 +14,8 @@ This repository is `dougchansan/mk8-recomp`.
 |---|---|---|
 | Local multiplayer mod | **1.1.4**: 2–8 players tested in suyu | [below](#local-multiplayer-28-players) |
 | Static recompiler in suyu | v0.0.11 (September 2026); no longer developed here | [below](#static-recompiler-in-suyu-historical) |
-| Native PC version | **0.2.0** source: build it from your own game, 1–8 players, up to 240 FPS, ultrawide | [native/](native/README.md) |
-| Older native recipe | **0.1.1**, replaced by 0.2.0 on Windows; still the tested one for Linux and macOS | [below](#older-native-recipe-011) |
+| Native PC version | **0.2.1** source: build it from your own game, 1–8 players, up to 240 FPS, ultrawide | [native/](native/README.md) |
+| Older native recipe | **0.1.1**, replaced by 0.2.1 on Windows; still the tested one for Linux and macOS | [below](#older-native-recipe-011) |
 
 ## Local multiplayer (2–8 players)
 

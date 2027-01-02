@@ -39,6 +39,8 @@ SITES = {
     0x43B77C: 4, 0x43B654: 4, 0x43B6D0: 4,
     # V3-mii-seat: the three seat lookups in the driver's constructor.
     0xD4F14: 4, 0xD51E8: 4, 0xD5310: 4,
+    # V3-preview-pad: the pad lookup of a kart's race controls.
+    0x179770: 4,
     # RecorderVoice playback entry and its two calls.
     0x3A8484: 4, 0x3A8528: 4, 0x3A8538: 4,
     # Award evaluator setup, the evaluators' seat reads and status-slot addresses.
@@ -447,7 +449,7 @@ for _site in _status['hooks']:
 SITES.update({address: 4 for address in STATUS_SITES})
 # SHA-256 of the original bytes of every patch location, concatenated in address order. It pins all of them as strongly
 # as the bytes themselves would, without this repo carrying any original word: the words are read from the user's dump.
-SITES_SHA256 = 'ac7c6657356b5ab913e73500be88b2b456e32f37f89e2f739c3fc91e58a85c06'
+SITES_SHA256 = '166a4b1767bd1d563c1688e1fba41d0c743b06ff83f6be8389f29861b19531d5'
 
 
 class _DumpWords(Mapping):

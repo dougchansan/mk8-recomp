@@ -27,6 +27,7 @@
 #include "platform.h"
 #include "native_bc3_block_view.h"
 #include "native_counters.h"
+#include "nvn_sphere_test.h"
 #include "native_conditional.h"
 #include "native_debug_buffer_snapshot.h"
 
@@ -874,7 +875,12 @@ bool draw(VkCommandBuffer cb, DrawContext& ctx, const Targets& t, uint32_t mode,
 
     // Pipeline.
     const uint64_t record_from = counts::sampling ? plat::monotonic_ns() : 0;
-    const bool keep = plan_fast(kPlanKey) && ctx.state.key_serial && !uw_on();
+    // The spheres that test whether a racer is seen are drawn whole, not as points (nvn_sphere_test.h).
+    // NX_SPHERE_POINTS=1: as the game has them.
+    static const bool points = std::getenv("NX_SPHERE_POINTS") != nullptr;
+    const bool whole = !points && sphere_test(ctx.state, mode, indexed, c.i[0]);
+    if (whole) mode = kSphereTestMode;
+    const bool keep = plan_fast(kPlanKey) && ctx.state.key_serial && !uw_on() && !whole;
     PipelineKey own;
     PipelineKey& key = keep ? g_last_key.key : own;
     if (!keep || !last_key_holds(ctx.state, vs, fs, mode)) {
@@ -891,6 +897,7 @@ bool draw(VkCommandBuffer cb, DrawContext& ctx, const Targets& t, uint32_t mode,
         std::copy_n(ctx.state.streams.begin(), key.stream_count, key.streams);
         std::copy_n(ctx.state.blend, 8, key.blend);
         key.color = ctx.state.color, key.mask = ctx.state.mask, key.depth = ctx.state.depth, key.polygon = ctx.state.polygon;
+        if (whole) key.polygon = sphere_test_polygon(key.polygon);
         key.color_count = t.color_count, key.depth_clamp = ctx.state.depth_clamp;
         key.alpha_to_coverage = ctx.state.alpha_to_coverage;
         for (uint32_t k = 0; k < t.color_count; k++) {
